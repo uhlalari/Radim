@@ -1,6 +1,7 @@
 package com.uhlalari.radim.feature.nowplaying
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -41,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,11 +57,13 @@ import com.uhlalari.radim.designsystem.component.AlbumArt
 import com.uhlalari.radim.designsystem.component.albumGradientColors
 import com.uhlalari.radim.domain.model.PlayerState
 import com.uhlalari.radim.domain.model.RepeatMode
+import com.uhlalari.radim.presentation.player.NowPlayingExtras
 import com.uhlalari.radim.presentation.player.PlayerAction
 
 @Composable
 fun NowPlayingScreen(
     state: PlayerState,
+    extras: NowPlayingExtras,
     onAction: (PlayerAction) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -64,6 +71,7 @@ fun NowPlayingScreen(
     val seed = track.album ?: track.title
     val (first, second) = albumGradientColors(seed)
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -113,20 +121,28 @@ fun NowPlayingScreen(
             }
 
             Spacer(Modifier.height(24.dp))
-            Text(
-                track.title,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                listOfNotNull(track.artist, track.album).joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { showAddToPlaylist = true }) {
+                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Adicionar à playlist")
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        track.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        listOfNotNull(track.artist, track.album).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FavoriteButton(extras.isFavorite, onClick = { onAction(PlayerAction.ToggleFavorite) })
+            }
 
             Spacer(Modifier.height(20.dp))
             SeekBar(state, onSeek = { onAction(PlayerAction.SeekTo(it)) })
@@ -137,6 +153,33 @@ fun NowPlayingScreen(
 
     if (showQueue) {
         QueueSheet(state = state, onAction = onAction, onDismiss = { showQueue = false })
+    }
+    if (showAddToPlaylist) {
+        AddToPlaylistSheet(
+            trackId = track.id,
+            playlists = extras.playlists,
+            onAdd = { onAction(PlayerAction.AddToPlaylist(it)) },
+            onCreate = { onAction(PlayerAction.AddToNewPlaylist(it)) },
+            onDismiss = { showAddToPlaylist = false },
+        )
+    }
+}
+
+/** Coração que dá um pulinho quando vira favorita. */
+@Composable
+private fun FavoriteButton(isFavorite: Boolean, onClick: () -> Unit) {
+    val scale by animateFloatAsState(
+        targetValue = if (isFavorite) 1.15f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "heart",
+    )
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            contentDescription = if (isFavorite) "Tirar das favoritas" else "Favoritar",
+            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.scale(scale),
+        )
     }
 }
 

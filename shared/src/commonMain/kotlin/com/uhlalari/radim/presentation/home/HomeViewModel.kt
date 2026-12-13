@@ -3,6 +3,7 @@ package com.uhlalari.radim.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.uhlalari.radim.domain.model.Track
+import com.uhlalari.radim.domain.repository.HistoryRepository
 import com.uhlalari.radim.domain.repository.MusicLibraryRepository
 import com.uhlalari.radim.domain.repository.PlayerController
 import com.uhlalari.radim.domain.usecase.SearchTracksUseCase
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.stateIn
 class HomeViewModel(
     repository: MusicLibraryRepository,
     private val player: PlayerController,
+    history: HistoryRepository,
     private val searchTracks: SearchTracksUseCase = SearchTracksUseCase(),
 ) : ViewModel() {
 
@@ -26,11 +28,14 @@ class HomeViewModel(
         repository.observeAlbums(),
         query,
         player.state,
-    ) { tracks, albums, query, playerState ->
+        history.observeRecentlyPlayedIds(MAX_RECENT),
+    ) { tracks, albums, query, playerState, recentIds ->
         allTracks = tracks
+        val byId = tracks.associateBy(Track::id)
         HomeUiState(
             query = query,
             albums = albums.take(MAX_ALBUMS),
+            recentlyPlayed = recentIds.mapNotNull(byId::get).take(MAX_RECENTLY_PLAYED),
             tracks = if (query.isBlank()) {
                 tracks.sortedByDescending(Track::addedAtEpochSeconds).take(MAX_RECENT)
             } else {
@@ -44,6 +49,10 @@ class HomeViewModel(
     fun onAction(action: HomeAction) {
         when (action) {
             is HomeAction.QueryChanged -> query.value = action.query
+            is HomeAction.RecentlyPlayedClicked -> {
+                val recent = state.value.recentlyPlayed
+                player.play(recent, recent.indexOf(action.track).coerceAtLeast(0))
+            }
             is HomeAction.TrackClicked -> {
                 // Toca a lista visível a partir da faixa escolhida.
                 val visible = state.value.tracks
@@ -59,5 +68,6 @@ class HomeViewModel(
     private companion object {
         const val MAX_ALBUMS = 12
         const val MAX_RECENT = 20
+        const val MAX_RECENTLY_PLAYED = 10
     }
 }

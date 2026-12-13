@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
     private val player = FakePlayer()
+    private val history = FakeHistory()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -29,7 +30,7 @@ class HomeViewModelTest {
 
     @Test
     fun clickingASearchResultPlaysTheResultsFromThatTrack() = runTest {
-        val viewModel = HomeViewModel(SampleMusicLibraryRepository(), player)
+        val viewModel = HomeViewModel(SampleMusicLibraryRepository(), player, history)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
 
         viewModel.onAction(HomeAction.QueryChanged("noite morna"))
@@ -43,7 +44,7 @@ class HomeViewModelTest {
 
     @Test
     fun clickingAnAlbumPlaysItsTracksFromTheStart() = runTest {
-        val viewModel = HomeViewModel(SampleMusicLibraryRepository(), player)
+        val viewModel = HomeViewModel(SampleMusicLibraryRepository(), player, history)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
 
         val album = viewModel.state.value.albums.first()
@@ -51,6 +52,17 @@ class HomeViewModelTest {
 
         assertEquals(album.trackIds, player.lastQueue.map(Track::id))
         assertEquals(0, player.lastIndex)
+    }
+
+    @Test
+    fun recentlyPlayedComesFromHistoryNewestFirst() = runTest {
+        history.recordPlay("3", 100)
+        history.recordPlay("1", 200)
+        history.recordPlay("3", 300)
+        val viewModel = HomeViewModel(SampleMusicLibraryRepository(), player, history)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+
+        assertEquals(listOf("3", "1"), viewModel.state.value.recentlyPlayed.map(Track::id))
     }
 
     @Test

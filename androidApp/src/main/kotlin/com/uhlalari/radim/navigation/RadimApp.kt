@@ -51,15 +51,18 @@ import com.uhlalari.radim.presentation.player.PlayerViewModel
 
 @Composable
 fun RadimApp(container: AppContainer) {
-    val homeViewModel = viewModel { HomeViewModel(container.libraryRepository, container.playerController) }
-    val libraryViewModel = viewModel { LibraryViewModel(container.libraryRepository, container.playerController) }
-    val playerViewModel = viewModel { PlayerViewModel(container.playerController) }
+    val homeViewModel = viewModel { HomeViewModel(container.libraryRepository, container.playerController, container.historyRepository) }
+    val libraryViewModel = viewModel {
+        LibraryViewModel(container.libraryRepository, container.playerController, container.favoritesRepository, container.playlistRepository)
+    }
+    val playerViewModel = viewModel { PlayerViewModel(container.playerController, container.favoritesRepository, container.playlistRepository) }
 
     var destination by rememberSaveable { mutableStateOf(RadimDestination.HOME) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     val homeState by homeViewModel.state.collectAsStateWithLifecycle()
     val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
     val playerState by playerViewModel.state.collectAsStateWithLifecycle()
+    val nowPlayingExtras by playerViewModel.extras.collectAsStateWithLifecycle()
     val permission = rememberLibraryPermission(onGranted = libraryViewModel::refresh)
 
     val nowPlaying = playerState.current
@@ -93,7 +96,7 @@ fun RadimApp(container: AppContainer) {
                     state = libraryState,
                     hasPermission = permission.granted,
                     onRequestPermission = permission::request,
-                    onTrackClick = libraryViewModel::onTrackClicked,
+                    onAction = libraryViewModel::onAction,
                     contentPadding = padding,
                 )
                 RadimDestination.DOWNLOADS -> ComingSoonScreen(
@@ -139,6 +142,7 @@ fun RadimApp(container: AppContainer) {
         ) {
             NowPlayingScreen(
                 state = playerState,
+                extras = nowPlayingExtras,
                 onAction = playerViewModel::onAction,
                 onClose = { showNowPlaying = false },
             )

@@ -35,6 +35,7 @@ import com.uhlalari.radim.designsystem.component.AlbumArt
 import com.uhlalari.radim.designsystem.component.GlassSurface
 import com.uhlalari.radim.designsystem.component.TrackRow
 import com.uhlalari.radim.domain.model.Album
+import com.uhlalari.radim.domain.model.Track
 import com.uhlalari.radim.feature.library.EmptyLibraryCard
 import com.uhlalari.radim.feature.library.LibraryAccessCard
 import com.uhlalari.radim.presentation.home.HomeAction
@@ -76,6 +77,19 @@ fun HomeScreen(
                 onQueryChange = { onAction(HomeAction.QueryChanged(it)) },
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
+        }
+        if (!state.isSearching && state.recentlyPlayed.isNotEmpty()) {
+            item { SectionTitle("Tocadas recentemente") }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(state.recentlyPlayed, key = Track::id) { track ->
+                        RecentCard(track, onClick = { onAction(HomeAction.RecentlyPlayedClicked(track)) })
+                    }
+                }
+            }
         }
         if (!state.isSearching) {
             item { SectionTitle("Álbuns para você") }
@@ -155,6 +169,20 @@ private fun SearchField(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),
+        )
+    }
+}
+
+@Composable
+private fun RecentCard(track: Track, onClick: () -> Unit) {
+    Column(Modifier.width(112.dp).clickable(onClick = onClick)) {
+        AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 112.dp, shape = MaterialTheme.shapes.extraLarge)
+        Text(
+            track.title,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

@@ -5,17 +5,36 @@ import com.uhlalari.radim.domain.model.PlayerState
 import com.uhlalari.radim.domain.model.RepeatMode
 import com.uhlalari.radim.presentation.player.PlayerAction
 import com.uhlalari.radim.presentation.player.PlayerViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PlayerViewModelTest {
+    private val favorites = FakeFavorites()
+    private val playlists = FakePlaylists()
+
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
     private val playing = PlayerState(queue = SampleCatalog.tracks, currentIndex = 2, durationMs = 200_000)
 
     @Test
     fun repeatCyclesOffAllOneOff() {
         val player = FakePlayer()
-        val viewModel = PlayerViewModel(player)
+        val viewModel = PlayerViewModel(player, favorites, playlists)
         val seen = List(3) {
             viewModel.onAction(PlayerAction.CycleRepeat)
             player.state.value.repeatMode
@@ -26,7 +45,7 @@ class PlayerViewModelTest {
     @Test
     fun shuffleToggles() {
         val player = FakePlayer()
-        val viewModel = PlayerViewModel(player)
+        val viewModel = PlayerViewModel(player, favorites, playlists)
         viewModel.onAction(PlayerAction.ToggleShuffle)
         assertTrue(player.state.value.shuffleEnabled)
         viewModel.onAction(PlayerAction.ToggleShuffle)
@@ -36,7 +55,7 @@ class PlayerViewModelTest {
     @Test
     fun currentTrackIsNotRemovedFromQueue() {
         val player = FakePlayer(playing)
-        val viewModel = PlayerViewModel(player)
+        val viewModel = PlayerViewModel(player, favorites, playlists)
         viewModel.onAction(PlayerAction.RemoveQueueItem(2))
         viewModel.onAction(PlayerAction.RemoveQueueItem(5))
         assertEquals(listOf(5), player.removed)
@@ -45,7 +64,7 @@ class PlayerViewModelTest {
     @Test
     fun seekIsClampedToTrackDuration() {
         val player = FakePlayer(playing)
-        val viewModel = PlayerViewModel(player)
+        val viewModel = PlayerViewModel(player, favorites, playlists)
         viewModel.onAction(PlayerAction.SeekTo(999_999))
         assertEquals(200_000, player.seekedTo)
     }
@@ -53,7 +72,31 @@ class PlayerViewModelTest {
     @Test
     fun tappingAQueueItemJumpsToIt() {
         val player = FakePlayer(playing)
-        PlayerViewModel(player).onAction(PlayerAction.PlayQueueItem(6))
+        PlayerViewModel(player, favorites, playlists).onAction(PlayerAction.PlayQueueItem(6))
         assertEquals(6, player.jumpedTo)
+    }
+
+    @Test
+    fun favoriteTogglesForCurrentTrack() = runTest {
+        val viewModel = PlayerViewModel(FakePlayer(playing), favorites, playlists)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.extras.collect {} }
+
+        viewModel.onAction(PlayerAction.ToggleFavorite)
+        assertEquals(setOf("3"), favorites.ids.value)
+        assertTrue(viewModel.extras.value.isFavorite)
+
+        viewModel.onAction(PlayerAction.ToggleFavorite)
+        assertEquals(emptySet(), favorites.ids.value)
+    }
+
+    @Test
+    fun addToNewPlaylistCreatesItWithTheCurrentTrack() = runTest {
+        val viewModel = PlayerViewModel(FakePlayer(playing), favorites, playlists)
+        viewModel.onAction(PlayerAction.AddToNewPlaylist("  Domingo  "))
+        viewModel.onAction(PlayerAction.AddToNewPlaylist("   "))
+
+        val created = playlists.playlists.value.single()
+        assertEquals("Domingo", created.name)
+        assertEquals(listOf("3"), created.trackIds)
     }
 }
