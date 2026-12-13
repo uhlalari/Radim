@@ -1,5 +1,6 @@
 package com.uhlalari.radim.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -41,6 +42,7 @@ import com.uhlalari.radim.designsystem.component.RadimBackground
 import com.uhlalari.radim.di.AppContainer
 import com.uhlalari.radim.feature.home.HomeScreen
 import com.uhlalari.radim.feature.library.LibraryScreen
+import com.uhlalari.radim.feature.nowplaying.NowPlayingScreen
 import com.uhlalari.radim.feature.placeholder.ComingSoonScreen
 import com.uhlalari.radim.presentation.home.HomeViewModel
 import com.uhlalari.radim.presentation.library.LibraryViewModel
@@ -54,6 +56,7 @@ fun RadimApp(container: AppContainer) {
     val playerViewModel = viewModel { PlayerViewModel(container.playerController) }
 
     var destination by rememberSaveable { mutableStateOf(RadimDestination.HOME) }
+    var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     val homeState by homeViewModel.state.collectAsStateWithLifecycle()
     val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
     val playerState by playerViewModel.state.collectAsStateWithLifecycle()
@@ -122,12 +125,27 @@ fun RadimApp(container: AppContainer) {
                         hasNext = playerState.hasNext,
                         onTogglePlay = { playerViewModel.onAction(PlayerAction.TogglePlayPause) },
                         onNext = { playerViewModel.onAction(PlayerAction.Next) },
+                        onClick = { showNowPlaying = true },
                     )
                 }
             }
             RadimNavigationBar(selected = destination, onSelect = { destination = it })
         }
+
+        AnimatedVisibility(
+            visible = showNowPlaying && nowPlaying != null,
+            enter = fadeIn(enterEffects) + slideInVertically(enterSpatial) { it / 3 },
+            exit = fadeOut(exitEffects) + slideOutVertically { it / 3 },
+        ) {
+            NowPlayingScreen(
+                state = playerState,
+                onAction = playerViewModel::onAction,
+                onClose = { showNowPlaying = false },
+            )
+        }
     }
+
+    BackHandler(enabled = showNowPlaying) { showNowPlaying = false }
 }
 
 @Composable

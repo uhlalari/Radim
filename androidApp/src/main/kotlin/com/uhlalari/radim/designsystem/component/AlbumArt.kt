@@ -29,6 +29,9 @@ private val gradients = listOf(
     listOf(Color(0xFFD7B5FF), Color(0xFFFFA9C9)),
 )
 
+/** Par de cores do degradê de uma capa; também tinge o fundo da tela "Tocando agora". */
+fun albumGradientColors(seed: String): List<Color> = gradients[seed.hashCode().absoluteValue % gradients.size]
+
 /**
  * Capa do álbum. Sem imagem, mostra um degradê estável gerado a partir do nome.
  */
@@ -40,7 +43,7 @@ fun AlbumArt(
     size: Dp = 56.dp,
     shape: Shape = MaterialTheme.shapes.medium,
 ) {
-    val colors = gradients[seed.hashCode().absoluteValue % gradients.size]
+    val colors = albumGradientColors(seed)
     Box(
         modifier = modifier
             .size(size)

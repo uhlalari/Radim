@@ -2,15 +2,11 @@ package com.uhlalari.radim
 
 import com.uhlalari.radim.data.local.SampleCatalog
 import com.uhlalari.radim.data.repository.SampleMusicLibraryRepository
-import com.uhlalari.radim.domain.model.PlayerState
 import com.uhlalari.radim.domain.model.Track
-import com.uhlalari.radim.domain.repository.PlayerController
 import com.uhlalari.radim.presentation.home.HomeAction
 import com.uhlalari.radim.presentation.home.HomeViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -20,22 +16,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-
-private class FakePlayer : PlayerController {
-    override val state: StateFlow<PlayerState> = MutableStateFlow(PlayerState())
-    var lastQueue: List<Track> = emptyList()
-    var lastIndex = -1
-
-    override fun play(queue: List<Track>, startIndex: Int) {
-        lastQueue = queue
-        lastIndex = startIndex
-    }
-
-    override fun togglePlayPause() = Unit
-    override fun skipToNext() = Unit
-    override fun skipToPrevious() = Unit
-    override fun seekTo(positionMs: Long) = Unit
-}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {

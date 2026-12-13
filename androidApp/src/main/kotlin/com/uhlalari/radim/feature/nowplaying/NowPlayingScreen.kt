@@ -1,0 +1,243 @@
+package com.uhlalari.radim.feature.nowplaying
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.uhlalari.radim.core.common.formatDuration
+import com.uhlalari.radim.designsystem.component.AlbumArt
+import com.uhlalari.radim.designsystem.component.albumGradientColors
+import com.uhlalari.radim.domain.model.PlayerState
+import com.uhlalari.radim.domain.model.RepeatMode
+import com.uhlalari.radim.presentation.player.PlayerAction
+
+@Composable
+fun NowPlayingScreen(
+    state: PlayerState,
+    onAction: (PlayerAction) -> Unit,
+    onClose: () -> Unit,
+) {
+    val track = state.current ?: return
+    val seed = track.album ?: track.title
+    val (first, second) = albumGradientColors(seed)
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .background(
+                Brush.verticalGradient(
+                    0f to first.copy(alpha = 0.75f),
+                    0.55f to second.copy(alpha = 0.35f),
+                    1f to MaterialTheme.colorScheme.background,
+                ),
+            ),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Fechar") }
+                Text(
+                    "Tocando agora",
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { showQueue = true }) {
+                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Fila")
+                }
+            }
+
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val artSize = minOf(maxWidth, maxHeight) - 16.dp
+                AlbumArt(
+                    seed = seed,
+                    artworkUrl = track.artworkUrl,
+                    size = artSize,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.shadow(24.dp, MaterialTheme.shapes.extraLarge, ambientColor = second, spotColor = first),
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Text(
+                track.title,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                listOfNotNull(track.artist, track.album).joinToString(" · "),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(Modifier.height(20.dp))
+            SeekBar(state, onSeek = { onAction(PlayerAction.SeekTo(it)) })
+
+            Controls(state, onAction, Modifier.padding(top = 8.dp, bottom = 24.dp))
+        }
+    }
+
+    if (showQueue) {
+        QueueSheet(state = state, onAction = onAction, onDismiss = { showQueue = false })
+    }
+}
+
+@Composable
+private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
+    // Enquanto a pessoa arrasta, o slider segue o dedo e não a música.
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val fraction = dragging ?: state.progress
+    Column(Modifier.fillMaxWidth()) {
+        Slider(
+            value = fraction,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { onSeek((it * state.durationMs).toLong()) }
+                dragging = null
+            },
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                (fraction * state.durationMs).toLong().formatDuration(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                state.durationMs.formatDuration(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Controls(state: PlayerState, onAction: (PlayerAction) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToggleIcon(
+            icon = Icons.Rounded.Shuffle,
+            description = if (state.shuffleEnabled) "Desligar aleatório" else "Ligar aleatório",
+            active = state.shuffleEnabled,
+            onClick = { onAction(PlayerAction.ToggleShuffle) },
+        )
+        IconButton(onClick = { onAction(PlayerAction.Previous) }, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Anterior", modifier = Modifier.size(36.dp))
+        }
+
+        // Movimento expressivo: o botão é redondo pausado e vira um quadrado macio tocando.
+        val corner by animateDpAsState(
+            targetValue = if (state.isPlaying) 28.dp else 44.dp,
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "playShape",
+        )
+        FilledIconButton(
+            onClick = { onAction(PlayerAction.TogglePlayPause) },
+            shape = RoundedCornerShape(corner),
+            modifier = Modifier.size(88.dp),
+        ) {
+            Icon(
+                imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (state.isPlaying) "Pausar" else "Tocar",
+                modifier = Modifier.size(40.dp),
+            )
+        }
+
+        IconButton(
+            onClick = { onAction(PlayerAction.Next) },
+            enabled = state.hasNext,
+            modifier = Modifier.size(56.dp),
+        ) {
+            Icon(Icons.Rounded.SkipNext, contentDescription = "Próxima", modifier = Modifier.size(36.dp))
+        }
+        ToggleIcon(
+            icon = if (state.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            description = when (state.repeatMode) {
+                RepeatMode.OFF -> "Repetir a fila"
+                RepeatMode.ALL -> "Repetir esta música"
+                RepeatMode.ONE -> "Desligar repetição"
+            },
+            active = state.repeatMode != RepeatMode.OFF,
+            onClick = { onAction(PlayerAction.CycleRepeat) },
+        )
+    }
+}
+
+@Composable
+private fun ToggleIcon(icon: ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        colors = if (active) {
+            IconButtonDefaults.iconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        } else {
+            IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+    ) {
+        Icon(icon, contentDescription = description)
+    }
+}

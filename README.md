@@ -63,7 +63,7 @@ Radim/
 - [x] Home e busca
 - [x] Biblioteca local com MediaStore
 - [x] Player Media3 em segundo plano
-- [ ] Fila, shuffle e repeat
+- [x] Fila, shuffle e repeat (com tela Tocando agora)
 - [ ] Room: favoritos, playlists e histórico
 - [ ] Importação de arquivos
 - [ ] Downloads de fontes autorizadas

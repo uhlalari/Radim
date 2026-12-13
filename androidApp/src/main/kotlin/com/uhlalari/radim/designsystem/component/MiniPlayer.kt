@@ -32,9 +32,10 @@ fun MiniPlayer(
     hasNext: Boolean,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    GlassSurface(modifier = modifier.fillMaxWidth(), shape = CircleShape, floating = true) {
+    GlassSurface(modifier = modifier.fillMaxWidth(), shape = CircleShape, floating = true, onClick = onClick) {
         Row(
             modifier = Modifier.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,

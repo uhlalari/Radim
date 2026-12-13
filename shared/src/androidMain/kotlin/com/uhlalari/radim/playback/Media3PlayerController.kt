@@ -3,6 +3,7 @@ package com.uhlalari.radim.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -10,6 +11,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.uhlalari.radim.domain.model.MusicSourceType
 import com.uhlalari.radim.domain.model.PlayerState
+import com.uhlalari.radim.domain.model.QueueEntry
+import com.uhlalari.radim.domain.model.RepeatMode
 import com.uhlalari.radim.domain.model.Track
 import com.uhlalari.radim.domain.model.TrackAvailability
 import com.uhlalari.radim.domain.repository.PlayerController
@@ -85,6 +88,30 @@ class Media3PlayerController(
 
     override fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }
 
+    override fun skipToQueueItem(index: Int) = withController {
+        if (index in 0 until it.mediaItemCount) {
+            it.seekTo(index, 0L)
+            it.play()
+        }
+    }
+
+    override fun removeFromQueue(index: Int) = withController {
+        if (index in 0 until it.mediaItemCount) {
+            queue = queue.filterIndexed { i, _ -> i != index }
+            it.removeMediaItem(index)
+        }
+    }
+
+    override fun setShuffleEnabled(enabled: Boolean) = withController { it.shuffleModeEnabled = enabled }
+
+    override fun setRepeatMode(mode: RepeatMode) = withController {
+        it.repeatMode = when (mode) {
+            RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+            RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+        }
+    }
+
     private fun withController(action: (MediaController) -> Unit) {
         controller?.let(action) ?: pending.add(action)
     }
@@ -94,12 +121,22 @@ class Media3PlayerController(
         if (queue.size != player.mediaItemCount) {
             queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).toTrack() }
         }
+        val currentIndex = if (player.mediaItemCount == 0) -1 else player.currentMediaItemIndex
         _state.value = PlayerState(
             queue = queue,
-            currentIndex = if (player.mediaItemCount == 0) -1 else player.currentMediaItemIndex,
+            currentIndex = currentIndex,
+            upNext = player.upNextIndices(currentIndex).mapNotNull { i -> queue.getOrNull(i)?.let { QueueEntry(i, it) } },
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition.coerceAtLeast(0),
-            durationMs = player.duration.takeIf { it > 0 } ?: queue.getOrNull(player.currentMediaItemIndex)?.durationMs ?: 0,
+            durationMs = player.duration.takeIf { it > 0 } ?: queue.getOrNull(currentIndex)?.durationMs ?: 0,
+            shuffleEnabled = player.shuffleModeEnabled,
+            repeatMode = when (player.repeatMode) {
+                Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                else -> RepeatMode.OFF
+            },
+            hasNext = player.hasNextMediaItem(),
+            hasPrevious = player.mediaItemCount > 0,
         )
         if (player.isPlaying) startProgressUpdates(player) else progressJob?.cancel()
     }
@@ -117,6 +154,15 @@ class Media3PlayerController(
     private companion object {
         const val PROGRESS_INTERVAL_MS = 500L
     }
+}
+
+/** Segue a ordem real de reprodução (com shuffle, se ligado), sem dar a volta na fila. */
+private fun Player.upNextIndices(from: Int): List<Int> {
+    val timeline = currentTimeline
+    if (from < 0 || timeline.isEmpty) return emptyList()
+    return generateSequence(timeline.getNextWindowIndex(from, Player.REPEAT_MODE_OFF, shuffleModeEnabled)) { i ->
+        timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, shuffleModeEnabled)
+    }.takeWhile { it != C.INDEX_UNSET }.toList()
 }
 
 private fun Track.toMediaItem(): MediaItem {
