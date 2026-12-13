@@ -2,8 +2,6 @@
 
 Um player de música para Android feito com Kotlin Multiplatform, Jetpack Compose e Material 3 Expressive.
 
-> Feminino sem ser infantil, fofo sem ser poluído, tecnológico sem ser frio.
-> Um acessório digital lindo, daqueles que dá vontade de abrir só para olhar.
 
 Projeto de estudo pessoal.
 
