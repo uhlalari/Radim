@@ -2,10 +2,12 @@ package com.uhlalari.radim.designsystem.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 
 internal val RadimShapes = Shapes(
@@ -25,11 +27,15 @@ fun RadimTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
+    val colors = if (darkTheme) RadimDarkColors else RadimLightColors
     MaterialExpressiveTheme(
-        colorScheme = if (darkTheme) RadimDarkColors else RadimLightColors,
+        colorScheme = colors,
         typography = RadimTypography,
         shapes = RadimShapes,
         motionScheme = MotionScheme.expressive(),
-        content = content,
-    )
+    ) {
+        // As telas desenham direto sobre o fundo (sem Surface), então a cor padrão do texto
+        // precisa vir do tema; sem isso ela fica preta e some no modo escuro.
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+    }
 }

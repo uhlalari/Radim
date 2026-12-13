@@ -29,12 +29,13 @@ fun GlassSurface(
     // Elementos flutuantes ficam sobre conteúdo rolando: mais opacos para não poluir a leitura.
     val alpha = when {
         floating && isLight -> 0.95f
-        floating -> 0.92f
+        floating -> 1f
         isLight -> 0.62f
         else -> 0.48f
     }
     val container = MaterialTheme.colorScheme.surface.copy(alpha = alpha)
     val shadow = if (floating) 12.dp else 0.dp
+    val contentColor = MaterialTheme.colorScheme.onSurface
     val border = BorderStroke(
         width = 1.dp,
         brush = Brush.linearGradient(
@@ -45,9 +46,9 @@ fun GlassSurface(
         ),
     )
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = container, border = border, shadowElevation = shadow, content = content)
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = container, border = border, shadowElevation = shadow, contentColor = contentColor, content = content)
     } else {
-        Surface(modifier = modifier, shape = shape, color = container, border = border, shadowElevation = shadow, content = content)
+        Surface(modifier = modifier, shape = shape, color = container, border = border, shadowElevation = shadow, contentColor = contentColor, content = content)
     }
 }
 
