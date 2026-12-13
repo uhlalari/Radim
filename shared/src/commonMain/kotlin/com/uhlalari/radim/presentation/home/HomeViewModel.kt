@@ -4,45 +4,60 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.uhlalari.radim.domain.model.Track
 import com.uhlalari.radim.domain.repository.MusicLibraryRepository
+import com.uhlalari.radim.domain.repository.PlayerController
 import com.uhlalari.radim.domain.usecase.SearchTracksUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 
 class HomeViewModel(
     repository: MusicLibraryRepository,
+    private val player: PlayerController,
     private val searchTracks: SearchTracksUseCase = SearchTracksUseCase(),
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
-    private val playback = MutableStateFlow<Pair<Track?, Boolean>>(null to false)
+    private var allTracks: List<Track> = emptyList()
 
     val state: StateFlow<HomeUiState> = combine(
         repository.observeTracks(),
         repository.observeAlbums(),
         query,
-        playback,
-    ) { tracks, albums, query, (nowPlaying, isPlaying) ->
+        player.state,
+    ) { tracks, albums, query, playerState ->
+        allTracks = tracks
         HomeUiState(
             query = query,
-            albums = albums,
-            tracks = searchTracks(tracks, query),
-            nowPlaying = nowPlaying,
-            isPlaying = isPlaying,
+            albums = albums.take(MAX_ALBUMS),
+            tracks = if (query.isBlank()) {
+                tracks.sortedByDescending(Track::addedAtEpochSeconds).take(MAX_RECENT)
+            } else {
+                searchTracks(tracks, query)
+            },
+            libraryIsEmpty = tracks.isEmpty(),
+            nowPlayingId = playerState.current?.id,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun onAction(action: HomeAction) {
         when (action) {
             is HomeAction.QueryChanged -> query.value = action.query
-            // Ainda sem áudio: o player Media3 entra no próximo passo do MVP.
-            is HomeAction.TrackClicked -> playback.value = action.track to true
-            HomeAction.TogglePlayPause -> playback.update { (track, playing) ->
-                track to (track != null && !playing)
+            is HomeAction.TrackClicked -> {
+                // Toca a lista visível a partir da faixa escolhida.
+                val visible = state.value.tracks
+                player.play(visible, visible.indexOf(action.track).coerceAtLeast(0))
+            }
+            is HomeAction.AlbumClicked -> {
+                val albumTracks = allTracks.filter { (it.albumId ?: it.album) == action.albumId }
+                if (albumTracks.isNotEmpty()) player.play(albumTracks, 0)
             }
         }
+    }
+
+    private companion object {
+        const val MAX_ALBUMS = 12
+        const val MAX_RECENT = 20
     }
 }

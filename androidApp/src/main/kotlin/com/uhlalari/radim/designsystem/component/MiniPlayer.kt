@@ -9,8 +9,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,17 +28,20 @@ import com.uhlalari.radim.domain.model.Track
 fun MiniPlayer(
     track: Track,
     isPlaying: Boolean,
+    progress: () -> Float,
+    hasNext: Boolean,
     onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     GlassSurface(modifier = modifier.fillMaxWidth(), shape = CircleShape, floating = true) {
         Row(
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AlbumArt(seed = track.album ?: track.title, size = 44.dp, shape = CircleShape)
-            Column(Modifier.weight(1f)) {
+            AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 44.dp, shape = CircleShape)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     track.artist,
@@ -44,6 +50,15 @@ fun MiniPlayer(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Onda só quando está tocando: um detalhe de movimento que dá vida sem poluir.
+                LinearWavyProgressIndicator(
+                    progress = progress,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp),
+                    amplitude = { if (isPlaying) 1f else 0f },
+                )
+            }
+            IconButton(onClick = onNext, enabled = hasNext) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Próxima")
             }
             FilledIconButton(onClick = onTogglePlay) {
                 Icon(

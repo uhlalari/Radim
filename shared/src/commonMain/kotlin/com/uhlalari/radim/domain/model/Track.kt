@@ -9,6 +9,10 @@ data class Track(
     val durationMs: Long,
     val source: MusicSourceType,
     val availability: TrackAvailability,
+    /** Endereço tocável (ex.: content:// do MediaStore). Nulo quando ainda não há arquivo. */
+    val uri: String? = null,
+    val albumId: String? = null,
+    val addedAtEpochSeconds: Long = 0,
 )
 
 enum class TrackAvailability {

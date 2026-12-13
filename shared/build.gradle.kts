@@ -27,6 +27,9 @@ kotlin {
             implementation(libs.coroutines.core)
             api(libs.lifecycle.viewmodel)
         }
+        androidMain.dependencies {
+            implementation(libs.media3.session)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)

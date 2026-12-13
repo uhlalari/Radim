@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadForOffline
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -36,23 +35,33 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.uhlalari.radim.data.repository.SampleMusicLibraryRepository
 import com.uhlalari.radim.designsystem.component.GlassSurface
 import com.uhlalari.radim.designsystem.component.MiniPlayer
 import com.uhlalari.radim.designsystem.component.RadimBackground
+import com.uhlalari.radim.di.AppContainer
 import com.uhlalari.radim.feature.home.HomeScreen
+import com.uhlalari.radim.feature.library.LibraryScreen
 import com.uhlalari.radim.feature.placeholder.ComingSoonScreen
-import com.uhlalari.radim.presentation.home.HomeAction
 import com.uhlalari.radim.presentation.home.HomeViewModel
+import com.uhlalari.radim.presentation.library.LibraryViewModel
+import com.uhlalari.radim.presentation.player.PlayerAction
+import com.uhlalari.radim.presentation.player.PlayerViewModel
 
 @Composable
-fun RadimApp(
-    homeViewModel: HomeViewModel = viewModel { HomeViewModel(SampleMusicLibraryRepository()) },
-) {
+fun RadimApp(container: AppContainer) {
+    val homeViewModel = viewModel { HomeViewModel(container.libraryRepository, container.playerController) }
+    val libraryViewModel = viewModel { LibraryViewModel(container.libraryRepository, container.playerController) }
+    val playerViewModel = viewModel { PlayerViewModel(container.playerController) }
+
     var destination by rememberSaveable { mutableStateOf(RadimDestination.HOME) }
     val homeState by homeViewModel.state.collectAsStateWithLifecycle()
+    val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
+    val playerState by playerViewModel.state.collectAsStateWithLifecycle()
+    val permission = rememberLibraryPermission(onGranted = libraryViewModel::refresh)
+
+    val nowPlaying = playerState.current
     // Espaço reservado para a navegação + mini player flutuantes.
-    val bottomInset = if (homeState.nowPlaying != null) 176.dp else 104.dp
+    val bottomInset = if (nowPlaying != null) 184.dp else 104.dp
 
     val motion = MaterialTheme.motionScheme
     val enterEffects = motion.defaultEffectsSpec<Float>()
@@ -70,11 +79,18 @@ fun RadimApp(
         ) { current ->
             val padding = PaddingValues(bottom = bottomInset)
             when (current) {
-                RadimDestination.HOME -> HomeScreen(homeState, homeViewModel::onAction, padding)
-                RadimDestination.LIBRARY -> ComingSoonScreen(
-                    title = "Biblioteca",
-                    message = "Suas músicas do aparelho vão morar aqui, organizadas por álbum, artista e playlist.",
-                    icon = Icons.Rounded.LibraryMusic,
+                RadimDestination.HOME -> HomeScreen(
+                    state = homeState,
+                    hasPermission = permission.granted,
+                    onRequestPermission = permission::request,
+                    onAction = homeViewModel::onAction,
+                    contentPadding = padding,
+                )
+                RadimDestination.LIBRARY -> LibraryScreen(
+                    state = libraryState,
+                    hasPermission = permission.granted,
+                    onRequestPermission = permission::request,
+                    onTrackClick = libraryViewModel::onTrackClicked,
                     contentPadding = padding,
                 )
                 RadimDestination.DOWNLOADS -> ComingSoonScreen(
@@ -94,15 +110,18 @@ fun RadimApp(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AnimatedVisibility(
-                visible = homeState.nowPlaying != null,
+                visible = nowPlaying != null,
                 enter = fadeIn() + slideInVertically { it },
                 exit = fadeOut() + slideOutVertically { it },
             ) {
-                homeState.nowPlaying?.let { track ->
+                nowPlaying?.let { track ->
                     MiniPlayer(
                         track = track,
-                        isPlaying = homeState.isPlaying,
-                        onTogglePlay = { homeViewModel.onAction(HomeAction.TogglePlayPause) },
+                        isPlaying = playerState.isPlaying,
+                        progress = { playerState.progress },
+                        hasNext = playerState.hasNext,
+                        onTogglePlay = { playerViewModel.onAction(PlayerAction.TogglePlayPause) },
+                        onNext = { playerViewModel.onAction(PlayerAction.Next) },
                     )
                 }
             }

@@ -1,6 +1,7 @@
 package com.uhlalari.radim.designsystem.component
 
 import androidx.compose.foundation.background
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -15,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.absoluteValue
@@ -28,12 +30,13 @@ private val gradients = listOf(
 )
 
 /**
- * Capa do álbum. Enquanto não há imagem real, gera um degradê estável a partir do nome.
+ * Capa do álbum. Sem imagem, mostra um degradê estável gerado a partir do nome.
  */
 @Composable
 fun AlbumArt(
     seed: String,
     modifier: Modifier = Modifier,
+    artworkUrl: String? = null,
     size: Dp = 56.dp,
     shape: Shape = MaterialTheme.shapes.medium,
 ) {
@@ -60,5 +63,14 @@ fun AlbumArt(
             tint = Color.White.copy(alpha = 0.9f),
             modifier = Modifier.size(size * 0.36f),
         )
+        if (artworkUrl != null) {
+            // Se a imagem não existir, o degradê de trás continua aparecendo.
+            AsyncImage(
+                model = artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }

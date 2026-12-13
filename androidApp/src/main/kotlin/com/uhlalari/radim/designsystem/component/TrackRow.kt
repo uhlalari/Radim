@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,7 +39,7 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        AlbumArt(seed = track.album ?: track.title, size = 52.dp)
+        AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 52.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 text = track.title,
@@ -61,8 +60,6 @@ fun TrackRow(
             isCurrent -> Icon(Icons.Rounded.GraphicEq, contentDescription = "Tocando agora", tint = MaterialTheme.colorScheme.primary)
             track.availability == TrackAvailability.DOWNLOADED ->
                 Icon(Icons.Rounded.DownloadDone, contentDescription = "Baixada", tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
-            track.availability == TrackAvailability.LOCAL_ONLY ->
-                Icon(Icons.Rounded.PhoneAndroid, contentDescription = "No aparelho", tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(20.dp))
         }
         Text(
             text = track.durationMs.formatDuration(),

@@ -14,8 +14,9 @@ Projeto de estudo pessoal.
 | UI | Jetpack Compose + Material 3 Expressive |
 | Lógica compartilhada | Kotlin Multiplatform (`shared`) |
 | Estado | ViewModel multiplataforma + `StateFlow` |
-| Player (próximo passo) | Media3 · MediaSession |
-| Biblioteca local (próximo passo) | MediaStore · SAF |
+| Player | Media3 · MediaSessionService (toca em segundo plano, com notificação) |
+| Biblioteca local | MediaStore (SAF para importação vem depois) |
+| Capas | Coil |
 | iOS (futuro) | AVFoundation — targets já previstos em `shared/build.gradle.kts` |
 
 ## Estrutura
@@ -27,12 +28,18 @@ Radim/
 │       ├── designsystem/  # tema (cores, tipografia, formas, movimento) e componentes
 │       ├── navigation/    # navegação principal + mini player
 │       └── feature/       # telas
+│       ├── playback/      # RadimPlaybackService (ExoPlayer + MediaSession)
+│       └── di/            # AppContainer (injeção manual)
 └── shared/                # Kotlin Multiplatform
-    └── src/commonMain/kotlin/com/uhlalari/radim/
-        ├── core/common/   # utilitários
-        ├── domain/        # modelos, contratos de repositório, casos de uso
-        ├── data/          # implementações dos repositórios e fontes
-        └── presentation/  # ViewModels, UI state e ações
+    └── src/
+        ├── commonMain/kotlin/com/uhlalari/radim/
+        │   ├── core/common/   # utilitários
+        │   ├── domain/        # modelos, contratos (repositório, player), casos de uso
+        │   ├── data/          # implementações dos repositórios e fontes
+        │   └── presentation/  # ViewModels, UI state e ações
+        └── androidMain/kotlin/com/uhlalari/radim/
+            ├── data/local/    # MediaStoreMusicLibraryRepository
+            └── playback/      # Media3PlayerController (MediaController)
 ```
 
 | Camada | Responsabilidade |
@@ -53,9 +60,9 @@ Radim/
 ## MVP — versão 1.0
 
 - [x] Design System Material 3 e navegação
-- [ ] Home e busca *(tela e busca prontas com catálogo de exemplo)*
-- [ ] Biblioteca local com MediaStore
-- [ ] Player Media3 em segundo plano
+- [x] Home e busca
+- [x] Biblioteca local com MediaStore
+- [x] Player Media3 em segundo plano
 - [ ] Fila, shuffle e repeat
 - [ ] Room: favoritos, playlists e histórico
 - [ ] Importação de arquivos

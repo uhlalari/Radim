@@ -1,5 +1,6 @@
 package com.uhlalari.radim.feature.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,12 +35,16 @@ import com.uhlalari.radim.designsystem.component.AlbumArt
 import com.uhlalari.radim.designsystem.component.GlassSurface
 import com.uhlalari.radim.designsystem.component.TrackRow
 import com.uhlalari.radim.domain.model.Album
+import com.uhlalari.radim.feature.library.EmptyLibraryCard
+import com.uhlalari.radim.feature.library.LibraryAccessCard
 import com.uhlalari.radim.presentation.home.HomeAction
 import com.uhlalari.radim.presentation.home.HomeUiState
 
 @Composable
 fun HomeScreen(
     state: HomeUiState,
+    hasPermission: Boolean,
+    onRequestPermission: () -> Unit,
     onAction: (HomeAction) -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -58,6 +63,13 @@ fun HomeScreen(
                 Text("Radim", style = MaterialTheme.typography.displayMedium)
             }
         }
+        if (!hasPermission || state.libraryIsEmpty) {
+            item {
+                val cardModifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                if (!hasPermission) LibraryAccessCard(onRequestPermission, cardModifier) else EmptyLibraryCard(cardModifier)
+            }
+            return@LazyColumn
+        }
         item {
             SearchField(
                 query = state.query,
@@ -72,12 +84,14 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    items(state.albums, key = Album::id) { album -> AlbumCard(album) }
+                    items(state.albums, key = Album::id) { album ->
+                        AlbumCard(album, onClick = { onAction(HomeAction.AlbumClicked(album.id)) })
+                    }
                 }
             }
         }
         item {
-            SectionTitle(if (state.isSearching) "Resultados" else "Tocadas recentemente")
+            SectionTitle(if (state.isSearching) "Resultados" else "Adicionadas recentemente")
         }
         item {
             GlassSurface(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -93,7 +107,7 @@ fun HomeScreen(
                     state.tracks.forEach { track ->
                         TrackRow(
                             track = track,
-                            isCurrent = track.id == state.nowPlaying?.id,
+                            isCurrent = track.id == state.nowPlayingId,
                             onClick = { onAction(HomeAction.TrackClicked(track)) },
                         )
                     }
@@ -146,9 +160,13 @@ private fun SearchField(
 }
 
 @Composable
-private fun AlbumCard(album: Album) {
-    Column(Modifier.width(148.dp)) {
-        AlbumArt(seed = album.title, size = 148.dp, shape = MaterialTheme.shapes.large)
+private fun AlbumCard(album: Album, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(148.dp)
+            .clickable(onClick = onClick),
+    ) {
+        AlbumArt(seed = album.title, artworkUrl = album.artworkUrl, size = 148.dp, shape = MaterialTheme.shapes.large)
         Text(
             album.title,
             style = MaterialTheme.typography.titleSmall,

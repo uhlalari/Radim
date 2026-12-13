@@ -1,5 +1,6 @@
 package com.uhlalari.radim.data.local
 
+import com.uhlalari.radim.data.repository.groupIntoAlbums
 import com.uhlalari.radim.domain.model.Album
 import com.uhlalari.radim.domain.model.MusicSourceType
 import com.uhlalari.radim.domain.model.Track
@@ -22,19 +23,7 @@ object SampleCatalog {
         track("8", "Satélite Gentil", "Noite Morna", "Céu de Fita", 197_000),
     )
 
-    val albums: List<Album> = tracks
-        .groupBy { it.album }
-        .mapNotNull { (title, items) ->
-            title?.let {
-                Album(
-                    id = it.lowercase().replace(' ', '-'),
-                    title = it,
-                    artist = items.first().artist,
-                    artworkUrl = null,
-                    trackIds = items.map(Track::id),
-                )
-            }
-        }
+    val albums: List<Album> = tracks.groupIntoAlbums()
 
     private fun track(
         id: String,
@@ -52,5 +41,6 @@ object SampleCatalog {
         durationMs = durationMs,
         source = if (availability == TrackAvailability.LOCAL_ONLY) MusicSourceType.DEVICE else MusicSourceType.AUTHORIZED_PROVIDER,
         availability = availability,
+        albumId = album.lowercase().replace(' ', '-'),
     )
 }
