@@ -42,3 +42,29 @@ data class PlayEventEntity(
     val trackId: String,
     val playedAtEpochMs: Long,
 )
+
+@Entity(tableName = "categories")
+data class CategoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val icon: String,
+    val createdAtEpochMs: Long,
+)
+
+@Entity(
+    tableName = "category_tracks",
+    primaryKeys = ["categoryId", "trackId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class CategoryTrackEntity(
+    val categoryId: Long,
+    val trackId: String,
+    val position: Int,
+)

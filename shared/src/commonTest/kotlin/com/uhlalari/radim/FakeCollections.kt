@@ -45,3 +45,25 @@ class FakeHistory : HistoryRepository {
         plays.value = plays.value + (trackId to playedAtEpochMs)
     }
 }
+
+class FakeCategories : com.uhlalari.radim.domain.repository.CategoryRepository {
+    val categories = MutableStateFlow<List<com.uhlalari.radim.domain.model.Category>>(emptyList())
+    private var nextId = 1L
+    override fun observeCategories(): Flow<List<com.uhlalari.radim.domain.model.Category>> = categories
+    override suspend fun create(name: String, icon: String): Long {
+        val id = nextId++
+        categories.value = categories.value + com.uhlalari.radim.domain.model.Category(id, name, icon, emptyList())
+        return id
+    }
+    override suspend fun update(categoryId: Long, name: String, icon: String) =
+        change(categoryId) { it.copy(name = name, icon = icon) }
+    override suspend fun delete(categoryId: Long) { categories.value = categories.value.filterNot { it.id == categoryId } }
+    override suspend fun addTrack(categoryId: Long, trackId: String) =
+        change(categoryId) { if (trackId in it.trackIds) it else it.copy(trackIds = it.trackIds + trackId) }
+    override suspend fun removeTrack(categoryId: Long, trackId: String) =
+        change(categoryId) { it.copy(trackIds = it.trackIds - trackId) }
+
+    private fun change(id: Long, block: (com.uhlalari.radim.domain.model.Category) -> com.uhlalari.radim.domain.model.Category) {
+        categories.value = categories.value.map { if (it.id == id) block(it) else it }
+    }
+}

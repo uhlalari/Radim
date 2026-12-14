@@ -12,7 +12,9 @@ import androidx.compose.ui.platform.LocalDensity
 import com.uhlalari.radim.designsystem.component.LocalRadimHaze
 import com.uhlalari.radim.presentation.home.HomeAction
 import com.uhlalari.radim.presentation.library.LibraryAction
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
@@ -55,7 +57,10 @@ import com.uhlalari.radim.designsystem.component.GlassSurface
 import com.uhlalari.radim.designsystem.component.MiniPlayer
 import com.uhlalari.radim.designsystem.component.RadimBackground
 import com.uhlalari.radim.di.AppContainer
+import com.uhlalari.radim.feature.categories.CategoriesScreen
 import com.uhlalari.radim.feature.home.HomeScreen
+import com.uhlalari.radim.presentation.categories.CategoriesAction
+import com.uhlalari.radim.presentation.categories.CategoriesViewModel
 import com.uhlalari.radim.feature.library.LibraryScreen
 import com.uhlalari.radim.feature.nowplaying.NowPlayingScreen
 import com.uhlalari.radim.presentation.home.HomeViewModel
@@ -69,12 +74,16 @@ fun RadimApp(container: AppContainer) {
     val libraryViewModel = viewModel {
         LibraryViewModel(container.libraryRepository, container.playerController, container.favoritesRepository, container.playlistRepository)
     }
+    val categoriesViewModel = viewModel {
+        CategoriesViewModel(container.libraryRepository, container.categoryRepository, container.playerController)
+    }
     val playerViewModel = viewModel { PlayerViewModel(container.playerController, container.favoritesRepository, container.playlistRepository) }
 
     var destination by rememberSaveable { mutableStateOf(RadimDestination.HOME) }
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     val homeState by homeViewModel.state.collectAsStateWithLifecycle()
     val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
+    val categoriesState by categoriesViewModel.state.collectAsStateWithLifecycle()
     val playerState by playerViewModel.state.collectAsStateWithLifecycle()
     val nowPlayingExtras by playerViewModel.extras.collectAsStateWithLifecycle()
     val permission = rememberLibraryPermission(onGranted = libraryViewModel::refresh)
@@ -90,6 +99,10 @@ fun RadimApp(container: AppContainer) {
     val onHomeAction: (HomeAction) -> Unit = { action ->
         homeViewModel.onAction(action)
         if (action !is HomeAction.QueryChanged) showNowPlaying = true
+    }
+    val onCategoriesAction: (CategoriesAction) -> Unit = { action ->
+        categoriesViewModel.onAction(action)
+        if (action is CategoriesAction.Play || action is CategoriesAction.PlayFrom) showNowPlaying = true
     }
     val onLibraryAction: (LibraryAction) -> Unit = { action ->
         libraryViewModel.onAction(action)
@@ -121,6 +134,13 @@ fun RadimApp(container: AppContainer) {
                     onAction = onHomeAction,
                     contentPadding = padding,
                 )
+                RadimDestination.CATEGORIES -> CategoriesScreen(
+                    state = categoriesState,
+                    hasPermission = permission.granted,
+                    onRequestPermission = permission::request,
+                    onAction = onCategoriesAction,
+                    contentPadding = padding,
+                )
                 RadimDestination.LIBRARY -> LibraryScreen(
                     state = libraryState,
                     hasPermission = permission.granted,
@@ -137,6 +157,15 @@ fun RadimApp(container: AppContainer) {
             Modifier
                 .fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
+                .hazeBlur(input = HazeInput.Backdrop(hazeState), style = HazeMaterials.thin()),
+        )
+
+        // Mesma coisa embaixo, atrás dos botões do Android (voltar, início, recentes).
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .windowInsetsBottomHeight(WindowInsets.navigationBars)
                 .hazeBlur(input = HazeInput.Backdrop(hazeState), style = HazeMaterials.thin()),
         )
 

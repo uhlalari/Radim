@@ -71,3 +71,40 @@ interface HistoryDao {
     @Insert
     suspend fun insert(event: PlayEventEntity)
 }
+
+data class CategoryRow(val id: Long, val name: String, val icon: String, val trackId: String?)
+
+@Dao
+interface CategoryDao {
+    @Query(
+        """
+        SELECT c.id AS id, c.name AS name, c.icon AS icon, t.trackId AS trackId
+        FROM categories c LEFT JOIN category_tracks t ON t.categoryId = c.id
+        ORDER BY c.createdAtEpochMs ASC, t.position ASC
+        """,
+    )
+    fun observeRows(): Flow<List<CategoryRow>>
+
+    @Insert
+    suspend fun insert(category: CategoryEntity): Long
+
+    @Query("UPDATE categories SET name = :name, icon = :icon WHERE id = :categoryId")
+    suspend fun update(categoryId: Long, name: String, icon: String)
+
+    @Query("DELETE FROM categories WHERE id = :categoryId")
+    suspend fun delete(categoryId: Long)
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM category_tracks WHERE categoryId = :categoryId")
+    suspend fun nextPosition(categoryId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTrack(track: CategoryTrackEntity)
+
+    @Transaction
+    suspend fun appendTrack(categoryId: Long, trackId: String) {
+        insertTrack(CategoryTrackEntity(categoryId, trackId, nextPosition(categoryId)))
+    }
+
+    @Query("DELETE FROM category_tracks WHERE categoryId = :categoryId AND trackId = :trackId")
+    suspend fun removeTrack(categoryId: Long, trackId: String)
+}

@@ -4,9 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import com.uhlalari.radim.data.local.MediaStoreMusicLibraryRepository
 import com.uhlalari.radim.data.local.db.createRadimDatabase
+import com.uhlalari.radim.data.repository.RoomCategoryRepository
 import com.uhlalari.radim.data.repository.RoomFavoritesRepository
 import com.uhlalari.radim.data.repository.RoomHistoryRepository
 import com.uhlalari.radim.data.repository.RoomPlaylistRepository
+import com.uhlalari.radim.domain.repository.CategoryRepository
 import com.uhlalari.radim.domain.repository.FavoritesRepository
 import com.uhlalari.radim.domain.repository.HistoryRepository
 import com.uhlalari.radim.domain.repository.MusicLibraryRepository
@@ -28,6 +30,7 @@ class AppContainer(context: Context) {
     val favoritesRepository: FavoritesRepository by lazy { RoomFavoritesRepository(database) }
     val playlistRepository: PlaylistRepository by lazy { RoomPlaylistRepository(database) }
     val historyRepository: HistoryRepository by lazy { RoomHistoryRepository(database) }
+    val categoryRepository: CategoryRepository by lazy { RoomCategoryRepository(database) }
 
     val playerController: PlayerController by lazy {
         Media3PlayerController(context, ComponentName(context, RadimPlaybackService::class.java)).also { player ->

@@ -1,10 +1,13 @@
 package com.uhlalari.radim.data.repository
 
+import com.uhlalari.radim.data.local.db.CategoryEntity
 import com.uhlalari.radim.data.local.db.FavoriteEntity
 import com.uhlalari.radim.data.local.db.PlayEventEntity
 import com.uhlalari.radim.data.local.db.PlaylistEntity
 import com.uhlalari.radim.data.local.db.RadimDatabase
+import com.uhlalari.radim.domain.model.Category
 import com.uhlalari.radim.domain.model.Playlist
+import com.uhlalari.radim.domain.repository.CategoryRepository
 import com.uhlalari.radim.domain.repository.FavoritesRepository
 import com.uhlalari.radim.domain.repository.HistoryRepository
 import com.uhlalari.radim.domain.repository.PlaylistRepository
@@ -51,4 +54,27 @@ class RoomHistoryRepository(db: RadimDatabase) : HistoryRepository {
 
     override suspend fun recordPlay(trackId: String, playedAtEpochMs: Long) =
         dao.insert(PlayEventEntity(trackId = trackId, playedAtEpochMs = playedAtEpochMs))
+}
+
+class RoomCategoryRepository(db: RadimDatabase) : CategoryRepository {
+    private val dao = db.categoryDao()
+
+    override fun observeCategories(): Flow<List<Category>> = dao.observeRows().map { rows ->
+        rows.groupBy { it.id }.map { (id, items) ->
+            val first = items.first()
+            Category(id = id, name = first.name, icon = first.icon, trackIds = items.mapNotNull { it.trackId })
+        }
+    }
+
+    override suspend fun create(name: String, icon: String): Long = dao.insert(
+        CategoryEntity(name = name.trim(), icon = icon, createdAtEpochMs = Clock.System.now().toEpochMilliseconds()),
+    )
+
+    override suspend fun update(categoryId: Long, name: String, icon: String) = dao.update(categoryId, name.trim(), icon)
+
+    override suspend fun delete(categoryId: Long) = dao.delete(categoryId)
+
+    override suspend fun addTrack(categoryId: Long, trackId: String) = dao.appendTrack(categoryId, trackId)
+
+    override suspend fun removeTrack(categoryId: Long, trackId: String) = dao.removeTrack(categoryId, trackId)
 }

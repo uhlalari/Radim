@@ -16,7 +16,7 @@ Projeto de estudo pessoal.
 | Biblioteca local | MediaStore (SAF para importação vem depois) |
 | Capas | Coil |
 | Vidro fosco | Haze (desfoque do que passa atrás da navegação e do mini player) |
-| Dados da pessoa | Room (KMP) + SQLite embutido: favoritas, playlists e histórico |
+| Dados da pessoa | Room (KMP) + SQLite embutido: favoritas, playlists, histórico e categorias |
 | iOS (futuro) | AVFoundation — targets já previstos em `shared/build.gradle.kts` |
 
 ## Estrutura
@@ -65,6 +65,7 @@ Radim/
 - [x] Player Media3 em segundo plano
 - [x] Fila, shuffle e repeat (com tela Tocando agora)
 - [x] Room: favoritos, playlists e histórico
+- [x] Categorias com ícones (óculos Juliet desenhado à mão) e arrastar e soltar
 - [ ] Importação de arquivos
 - [ ] Testes unitários e de interface
 

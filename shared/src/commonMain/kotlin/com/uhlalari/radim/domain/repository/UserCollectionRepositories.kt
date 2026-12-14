@@ -1,5 +1,6 @@
 package com.uhlalari.radim.domain.repository
 
+import com.uhlalari.radim.domain.model.Category
 import com.uhlalari.radim.domain.model.Playlist
 import kotlinx.coroutines.flow.Flow
 
@@ -22,4 +23,13 @@ interface HistoryRepository {
     /** Músicas tocadas, da mais recente para a mais antiga, sem repetir. */
     fun observeRecentlyPlayedIds(limit: Int): Flow<List<String>>
     suspend fun recordPlay(trackId: String, playedAtEpochMs: Long)
+}
+
+interface CategoryRepository {
+    fun observeCategories(): Flow<List<Category>>
+    suspend fun create(name: String, icon: String): Long
+    suspend fun update(categoryId: Long, name: String, icon: String)
+    suspend fun delete(categoryId: Long)
+    suspend fun addTrack(categoryId: Long, trackId: String)
+    suspend fun removeTrack(categoryId: Long, trackId: String)
 }
