@@ -2,6 +2,23 @@ package com.uhlalari.radim.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import com.uhlalari.radim.designsystem.component.LocalRadimHaze
+import com.uhlalari.radim.presentation.home.HomeAction
+import com.uhlalari.radim.presentation.library.LibraryAction
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,8 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -43,7 +58,6 @@ import com.uhlalari.radim.di.AppContainer
 import com.uhlalari.radim.feature.home.HomeScreen
 import com.uhlalari.radim.feature.library.LibraryScreen
 import com.uhlalari.radim.feature.nowplaying.NowPlayingScreen
-import com.uhlalari.radim.feature.placeholder.ComingSoonScreen
 import com.uhlalari.radim.presentation.home.HomeViewModel
 import com.uhlalari.radim.presentation.library.LibraryViewModel
 import com.uhlalari.radim.presentation.player.PlayerAction
@@ -66,15 +80,30 @@ fun RadimApp(container: AppContainer) {
     val permission = rememberLibraryPermission(onGranted = libraryViewModel::refresh)
 
     val nowPlaying = playerState.current
-    // Espaço reservado para a navegação + mini player flutuantes.
-    val bottomInset = if (nowPlaying != null) 184.dp else 104.dp
+    val hazeState = rememberHazeState()
+    val density = LocalDensity.current
+    // Altura real da navegação + mini player flutuantes, medida na tela, para nada ficar escondido atrás.
+    var floatingHeightPx by remember { mutableIntStateOf(0) }
+    val bottomInset = with(density) { floatingHeightPx.toDp() } + 16.dp
+
+    // Tocar uma música já abre a tela cheia; ao voltar, fica o mini player.
+    val onHomeAction: (HomeAction) -> Unit = { action ->
+        homeViewModel.onAction(action)
+        if (action !is HomeAction.QueryChanged) showNowPlaying = true
+    }
+    val onLibraryAction: (LibraryAction) -> Unit = { action ->
+        libraryViewModel.onAction(action)
+        if (action is LibraryAction.PlayFrom) showNowPlaying = true
+    }
 
     val motion = MaterialTheme.motionScheme
     val enterEffects = motion.defaultEffectsSpec<Float>()
     val enterSpatial = motion.defaultSpatialSpec<IntOffset>()
     val exitEffects = motion.fastEffectsSpec<Float>()
 
-    RadimBackground {
+    CompositionLocalProvider(LocalRadimHaze provides hazeState) {
+    Box(Modifier.fillMaxSize()) {
+        RadimBackground(Modifier.hazeSource(hazeState)) {
         AnimatedContent(
             targetState = destination,
             transitionSpec = {
@@ -89,28 +118,32 @@ fun RadimApp(container: AppContainer) {
                     state = homeState,
                     hasPermission = permission.granted,
                     onRequestPermission = permission::request,
-                    onAction = homeViewModel::onAction,
+                    onAction = onHomeAction,
                     contentPadding = padding,
                 )
                 RadimDestination.LIBRARY -> LibraryScreen(
                     state = libraryState,
                     hasPermission = permission.granted,
                     onRequestPermission = permission::request,
-                    onAction = libraryViewModel::onAction,
-                    contentPadding = padding,
-                )
-                RadimDestination.DOWNLOADS -> ComingSoonScreen(
-                    title = "Downloads",
-                    message = "Músicas de fontes autorizadas para ouvir offline, com o progresso de cada uma.",
-                    icon = Icons.Rounded.DownloadForOffline,
+                    onAction = onLibraryAction,
                     contentPadding = padding,
                 )
             }
         }
+        }
+
+        // Faixa da barra de status em vidro fosco: o conteúdo rola por baixo sem brigar com o relógio.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .hazeBlur(input = HazeInput.Backdrop(hazeState), style = HazeMaterials.thin()),
+        )
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .onSizeChanged { floatingHeightPx = it.height }
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -147,6 +180,7 @@ fun RadimApp(container: AppContainer) {
                 onClose = { showNowPlaying = false },
             )
         }
+    }
     }
 
     BackHandler(enabled = showNowPlaying) { showNowPlaying = false }

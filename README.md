@@ -15,6 +15,7 @@ Projeto de estudo pessoal.
 | Player | Media3 · MediaSessionService (toca em segundo plano, com notificação) |
 | Biblioteca local | MediaStore (SAF para importação vem depois) |
 | Capas | Coil |
+| Vidro fosco | Haze (desfoque do que passa atrás da navegação e do mini player) |
 | Dados da pessoa | Room (KMP) + SQLite embutido: favoritas, playlists e histórico |
 | iOS (futuro) | AVFoundation — targets já previstos em `shared/build.gradle.kts` |
 
@@ -65,8 +66,6 @@ Radim/
 - [x] Fila, shuffle e repeat (com tela Tocando agora)
 - [x] Room: favoritos, playlists e histórico
 - [ ] Importação de arquivos
-- [ ] Downloads de fontes autorizadas
-- [ ] Tela de downloads e estados
 - [ ] Testes unitários e de interface
 
 Depois: letras sincronizadas, equalizador, sleep timer, estatísticas e recomendações.

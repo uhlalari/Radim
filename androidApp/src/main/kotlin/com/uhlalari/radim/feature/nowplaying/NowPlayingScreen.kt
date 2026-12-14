@@ -1,5 +1,6 @@
 package com.uhlalari.radim.feature.nowplaying
 
+import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -45,9 +46,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,18 +77,24 @@ fun NowPlayingScreen(
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .background(
-                Brush.verticalGradient(
-                    0f to first.copy(alpha = 0.75f),
-                    0.55f to second.copy(alpha = 0.35f),
-                    1f to MaterialTheme.colorScheme.background,
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // A própria capa, gigante e desfocada, vira o fundo: o efeito vidro da tela.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            BoxWithConstraints(Modifier.fillMaxSize().blur(90.dp).alpha(0.75f), contentAlignment = Alignment.Center) {
+                AlbumArt(seed = seed, artworkUrl = track.artworkUrl, size = maxHeight, shape = RectangleShape)
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to first.copy(alpha = 0.35f),
+                        0.5f to second.copy(alpha = 0.2f),
+                        1f to MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                    ),
                 ),
-            ),
-    ) {
+        )
         Column(
             Modifier
                 .fillMaxSize()

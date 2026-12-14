@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -15,8 +17,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 
-/** Superfície translúcida com borda luminosa: o "vidro" do Radim. */
+/** Estado do desfoque de fundo: as telas são a fonte, os elementos flutuantes desfocam o que passa atrás. */
+val LocalRadimHaze = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Superfície translúcida com borda luminosa: o "vidro" do Radim.
+ * Com [floating], vira vidro fosco de verdade: desfoca o conteúdo que passa por baixo.
+ */
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
@@ -26,16 +38,15 @@ fun GlassSurface(
     content: @Composable () -> Unit,
 ) {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    // Elementos flutuantes ficam sobre conteúdo rolando: mais opacos para não poluir a leitura.
+    val haze = if (floating) LocalRadimHaze.current else null
     val alpha = when {
-        floating && isLight -> 0.95f
-        floating -> 1f
-        isLight -> 0.62f
-        else -> 0.48f
+        // Com desfoque atrás, dá para ser bem mais transparente sem perder a leitura.
+        haze != null -> if (isLight) 0.55f else 0.5f
+        floating -> if (isLight) 0.95f else 1f
+        isLight -> 0.5f
+        else -> 0.38f
     }
     val container = MaterialTheme.colorScheme.surface.copy(alpha = alpha)
-    val shadow = if (floating) 12.dp else 0.dp
-    val contentColor = MaterialTheme.colorScheme.onSurface
     val border = BorderStroke(
         width = 1.dp,
         brush = Brush.linearGradient(
@@ -45,10 +56,17 @@ fun GlassSurface(
             ),
         ),
     )
-    if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = container, border = border, shadowElevation = shadow, contentColor = contentColor, content = content)
+    val shadow = if (floating) 12.dp else 0.dp
+    val contentColor = MaterialTheme.colorScheme.onSurface
+    val surfaceModifier = if (haze != null) {
+        modifier.clip(shape).hazeBlur(input = HazeInput.Backdrop(haze), style = HazeMaterials.thin())
     } else {
-        Surface(modifier = modifier, shape = shape, color = container, border = border, shadowElevation = shadow, contentColor = contentColor, content = content)
+        modifier
+    }
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = surfaceModifier, shape = shape, color = container, border = border, shadowElevation = shadow, contentColor = contentColor, content = content)
+    } else {
+        Surface(modifier = surfaceModifier, shape = shape, color = container, border = border, shadowElevation = shadow, contentColor = contentColor, content = content)
     }
 }
 
