@@ -1,5 +1,6 @@
 package com.uhlalari.radim.designsystem.component
 
+import com.uhlalari.radim.domain.model.Track
 import androidx.compose.foundation.background
 import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,12 @@ private val gradients = listOf(
 
 /** Par de cores do degradê de uma capa; também tinge o fundo da tela "Tocando agora". */
 fun albumGradientColors(seed: String): List<Color> = gradients[seed.hashCode().absoluteValue % gradients.size]
+
+/**
+ * Semente do degradê de uma música sem capa. Usa álbum + título: muitas músicas baixadas vêm com
+ * o álbum genérico da pasta ("Music", "Download"), e só o álbum deixaria todas da mesma cor.
+ */
+val Track.artSeed: String get() = "${album.orEmpty()}·$title"
 
 /**
  * Capa do álbum. Sem imagem, mostra um degradê estável gerado a partir do nome.

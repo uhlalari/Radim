@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uhlalari.radim.core.common.formatDuration
 import com.uhlalari.radim.designsystem.component.AlbumArt
+import com.uhlalari.radim.designsystem.component.artSeed
 import com.uhlalari.radim.designsystem.component.albumGradientColors
 import com.uhlalari.radim.domain.model.PlayerState
 import com.uhlalari.radim.domain.model.RepeatMode
@@ -72,10 +76,10 @@ fun NowPlayingScreen(
     onClose: () -> Unit,
 ) {
     val track = state.current ?: return
-    val seed = track.album ?: track.title
+    val seed = track.artSeed
     val (first, second) = albumGradientColors(seed)
     var showQueue by rememberSaveable { mutableStateOf(false) }
-    var showAddToPlaylist by rememberSaveable { mutableStateOf(false) }
+    var showAddTo by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // A própria capa, gigante e desfocada, vira o fundo: o efeito vidro da tela.
@@ -95,82 +99,99 @@ fun NowPlayingScreen(
                     ),
                 ),
         )
-        Column(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Fechar") }
-                Text(
-                    "Tocando agora",
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { showQueue = true }) {
-                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Fila")
-                }
-            }
-
-            BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                val artSize = minOf(maxWidth, maxHeight) - 16.dp
-                AlbumArt(
-                    seed = seed,
-                    artworkUrl = track.artworkUrl,
-                    size = artSize,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    modifier = Modifier.shadow(24.dp, MaterialTheme.shapes.extraLarge, ambientColor = second, spotColor = first),
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showAddToPlaylist = true }) {
-                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Adicionar à playlist")
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            val topBar = @Composable {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Fechar") }
                     Text(
-                        track.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        "Tocando agora",
+                        style = MaterialTheme.typography.labelLarge,
                         textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f).semantics { heading() },
                     )
-                    Text(
-                        listOfNotNull(track.artist, track.album).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    IconButton(onClick = { showQueue = true }) {
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Fila")
+                    }
+                }
+            }
+            val art = @Composable { modifier: Modifier ->
+                BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+                    val artSize = minOf(maxWidth, maxHeight) - 16.dp
+                    AlbumArt(
+                        seed = seed,
+                        artworkUrl = track.artworkUrl,
+                        size = artSize,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        modifier = Modifier.shadow(24.dp, MaterialTheme.shapes.extraLarge, ambientColor = second, spotColor = first),
                     )
                 }
-                FavoriteButton(extras.isFavorite, onClick = { onAction(PlayerAction.ToggleFavorite) })
+            }
+            val details = @Composable {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showAddTo = true }) {
+                        Icon(Icons.Rounded.LibraryAdd, contentDescription = "Adicionar a uma categoria ou playlist")
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            track.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            listOfNotNull(track.artist, track.album).joinToString(" · "),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FavoriteButton(extras.isFavorite, onClick = { onAction(PlayerAction.ToggleFavorite) })
+                }
+                Spacer(Modifier.height(20.dp))
+                SeekBar(state, onSeek = { onAction(PlayerAction.SeekTo(it)) })
+                Controls(state, onAction, Modifier.padding(top = 8.dp, bottom = 24.dp))
             }
 
-            Spacer(Modifier.height(20.dp))
-            SeekBar(state, onSeek = { onAction(PlayerAction.SeekTo(it)) })
-
-            Controls(state, onAction, Modifier.padding(top = 8.dp, bottom = 24.dp))
+            if (maxWidth > maxHeight) {
+                // Celular deitado ou tablet: capa de um lado, controles do outro.
+                Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    art(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        topBar()
+                        details()
+                    }
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    topBar()
+                    art(Modifier.weight(1f).fillMaxWidth())
+                    Spacer(Modifier.height(24.dp))
+                    details()
+                }
+            }
         }
     }
 
     if (showQueue) {
         QueueSheet(state = state, onAction = onAction, onDismiss = { showQueue = false })
     }
-    if (showAddToPlaylist) {
-        AddToPlaylistSheet(
+    if (showAddTo) {
+        AddToCollectionSheet(
             trackId = track.id,
+            categories = extras.categories,
             playlists = extras.playlists,
-            onAdd = { onAction(PlayerAction.AddToPlaylist(it)) },
-            onCreate = { onAction(PlayerAction.AddToNewPlaylist(it)) },
-            onDismiss = { showAddToPlaylist = false },
+            onToggleCategory = { onAction(PlayerAction.ToggleCategory(it)) },
+            onAddToPlaylist = { onAction(PlayerAction.AddToPlaylist(it)) },
+            onCreatePlaylist = { onAction(PlayerAction.AddToNewPlaylist(it)) },
+            onDismiss = { showAddTo = false },
         )
     }
 }

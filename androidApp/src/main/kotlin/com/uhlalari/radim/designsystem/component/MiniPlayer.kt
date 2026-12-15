@@ -41,7 +41,7 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 44.dp, shape = CircleShape)
+            AlbumArt(seed = track.artSeed, artworkUrl = track.artworkUrl, size = 44.dp, shape = CircleShape)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

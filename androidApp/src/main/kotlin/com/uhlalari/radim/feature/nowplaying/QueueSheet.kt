@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uhlalari.radim.designsystem.component.AlbumArt
+import com.uhlalari.radim.designsystem.component.artSeed
 import com.uhlalari.radim.domain.model.PlayerState
 import com.uhlalari.radim.domain.model.QueueEntry
 import com.uhlalari.radim.domain.model.RepeatMode
@@ -103,7 +104,7 @@ private fun QueueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 44.dp)
+        AlbumArt(seed = track.artSeed, artworkUrl = track.artworkUrl, size = 44.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,

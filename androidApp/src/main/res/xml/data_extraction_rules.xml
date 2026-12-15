@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup (Android 12+). Vai só o banco do Radim: favoritas, playlists, categorias e histórico.
+  As músicas em si não entram: elas são do aparelho, não do app.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="radim.db" />
+        <include domain="database" path="radim.db-wal" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="radim.db" />
+        <include domain="database" path="radim.db-wal" />
+    </device-transfer>
+</data-extraction-rules>

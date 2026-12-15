@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -23,11 +25,34 @@ import androidx.compose.ui.unit.sp
 /** Ícone desenhado à mão pelo app: o óculos Juliet, com lente espelhada furta-cor. */
 const val JULIET_ICON = "juliet"
 
-/** Ícones para escolher ao criar uma categoria. */
-val CategoryIconChoices = listOf(
-    JULIET_ICON, "🎤", "🤠", "🎸", "🥁", "🎧", "🌙", "💗", "✨", "🔥",
-    "🌴", "🎻", "🎹", "💃", "🌸", "☕", "🏋️", "🚗", "🌧️", "🦋",
+/** Ícones para escolher ao criar uma categoria, com o nome lido pelo leitor de tela. */
+private val iconLabels = linkedMapOf(
+    JULIET_ICON to "Óculos Juliet",
+    "🎤" to "Microfone",
+    "🤠" to "Chapéu de caubói",
+    "🎸" to "Guitarra",
+    "🥁" to "Tambor",
+    "🎧" to "Fone de ouvido",
+    "🌙" to "Lua",
+    "💗" to "Coração",
+    "✨" to "Brilhos",
+    "🔥" to "Fogo",
+    "🌴" to "Coqueiro",
+    "🎻" to "Violino",
+    "🎹" to "Teclado",
+    "💃" to "Dançarina",
+    "🌸" to "Flor",
+    "☕" to "Café",
+    "🏋️" to "Academia",
+    "🚗" to "Carro",
+    "🌧️" to "Chuva",
+    "🦋" to "Borboleta",
 )
+
+val CategoryIconChoices: List<String> = iconLabels.keys.toList()
+
+/** Nome do ícone para acessibilidade ("Óculos Juliet", "Microfone"…). */
+fun categoryIconLabel(icon: String): String = iconLabels[icon] ?: "Ícone"
 
 /** Sugestões prontas para a primeira categoria. */
 val CategorySuggestions = listOf(
@@ -42,9 +67,18 @@ val CategorySuggestions = listOf(
     "Treino" to "🏋️",
 )
 
+/**
+ * Ícone de categoria. Por padrão é decorativo (o nome da categoria ao lado já diz tudo);
+ * passe [contentDescription] quando o ícone estiver sozinho, como no seletor de ícones.
+ */
 @Composable
-fun CategoryIcon(icon: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+fun CategoryIcon(icon: String, modifier: Modifier = Modifier, size: Dp = 32.dp, contentDescription: String? = null) {
+    val semantics = if (contentDescription != null) {
+        Modifier.clearAndSetSemantics { this.contentDescription = contentDescription }
+    } else {
+        Modifier.clearAndSetSemantics { }
+    }
+    Box(modifier.size(size).then(semantics), contentAlignment = Alignment.Center) {
         if (icon == JULIET_ICON) {
             JulietGlasses(Modifier.size(size))
         } else {

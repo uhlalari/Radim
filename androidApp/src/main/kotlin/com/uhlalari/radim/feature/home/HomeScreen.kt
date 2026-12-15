@@ -31,10 +31,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uhlalari.radim.designsystem.component.AlbumArt
+import com.uhlalari.radim.designsystem.component.artSeed
 import com.uhlalari.radim.designsystem.component.GlassSurface
 import com.uhlalari.radim.designsystem.component.TrackRow
 import com.uhlalari.radim.domain.model.Album
@@ -61,7 +64,9 @@ fun HomeScreen(
             Text(
                 "Radim",
                 style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+                modifier = Modifier
+                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp)
+                    .semantics { heading() },
             )
         }
         if (!hasPermission || state.libraryIsEmpty) {
@@ -72,11 +77,7 @@ fun HomeScreen(
             return@LazyColumn
         }
         item {
-            SearchField(
-                query = state.query,
-                onQueryChange = { onAction(HomeAction.QueryChanged(it)) },
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            HomeSearch(state, onAction, Modifier.padding(horizontal = 20.dp))
         }
         if (!state.isSearching && state.recentlyPlayed.isNotEmpty()) {
             item { SectionTitle("Tocadas recentemente") }
@@ -137,58 +138,17 @@ private fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp),
+        modifier = Modifier
+            .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp)
+            .semantics { heading() },
     )
 }
 
-/** Busca compacta, sempre em uma linha. */
-@Composable
-private fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    GlassSurface(shape = CircleShape, modifier = modifier.fillMaxWidth()) {
-        Row(
-            Modifier.height(52.dp).padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
-            Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(
-                        "Buscar músicas, artistas…",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Limpar busca", modifier = Modifier.size(20.dp))
-                }
-            } else {
-                Spacer(Modifier.width(12.dp))
-            }
-        }
-    }
-}
 
 @Composable
 private fun RecentCard(track: Track, onClick: () -> Unit) {
     Column(Modifier.width(112.dp).clickable(onClick = onClick)) {
-        AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 112.dp, shape = MaterialTheme.shapes.extraLarge)
+        AlbumArt(seed = track.artSeed, artworkUrl = track.artworkUrl, size = 112.dp, shape = MaterialTheme.shapes.extraLarge)
         Text(
             track.title,
             style = MaterialTheme.typography.labelLarge,

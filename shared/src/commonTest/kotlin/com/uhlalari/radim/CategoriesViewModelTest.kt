@@ -4,6 +4,7 @@ import com.uhlalari.radim.data.repository.SampleMusicLibraryRepository
 import com.uhlalari.radim.domain.model.Track
 import com.uhlalari.radim.presentation.categories.CategoriesAction
 import com.uhlalari.radim.presentation.categories.CategoriesViewModel
+import com.uhlalari.radim.presentation.common.UndoMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -66,14 +67,37 @@ class CategoriesViewModelTest {
     }
 
     @Test
-    fun deletingTheOpenCategoryClosesIt() = runTest {
+    fun deletingCanBeUndoneWithSongsInTheSameOrder() = runTest {
         val vm = viewModel()
+        val messages = mutableListOf<UndoMessage<CategoriesAction>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.undoMessages.collect { messages += it } }
         vm.onAction(CategoriesAction.Create("Lo-fi", "🌙"))
         val id = vm.state.value.categories.single().id
-        vm.onAction(CategoriesAction.Open(id))
-        assertEquals(id, vm.state.value.openCategory?.id)
+        vm.onAction(CategoriesAction.AddTracks(id, listOf("3", "1", "2")))
 
         vm.onAction(CategoriesAction.Delete(id))
-        assertEquals(null, vm.state.value.openCategory)
+        assertTrue(vm.state.value.categories.isEmpty())
+        assertEquals("Categoria \"Lo-fi\" apagada", messages.single().text)
+
+        vm.onAction(messages.single().undo)
+        val back = vm.state.value.categories.single()
+        assertEquals(id, back.id)
+        assertEquals(listOf("3", "1", "2"), back.tracks.map(Track::id))
+    }
+
+    @Test
+    fun removedSongGoesBackToItsPlaceOnUndo() = runTest {
+        val vm = viewModel()
+        val messages = mutableListOf<UndoMessage<CategoriesAction>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.undoMessages.collect { messages += it } }
+        vm.onAction(CategoriesAction.Create("Pop", "🎤"))
+        val id = vm.state.value.categories.single().id
+        vm.onAction(CategoriesAction.AddTracks(id, listOf("1", "2", "3")))
+
+        vm.onAction(CategoriesAction.RemoveTrack(id, "2"))
+        assertEquals(listOf("1", "3"), vm.state.value.category(id)!!.tracks.map(Track::id))
+
+        vm.onAction(messages.single().undo)
+        assertEquals(listOf("1", "2", "3"), vm.state.value.category(id)!!.tracks.map(Track::id))
     }
 }

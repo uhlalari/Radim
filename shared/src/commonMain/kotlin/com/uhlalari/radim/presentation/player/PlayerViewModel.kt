@@ -2,8 +2,10 @@ package com.uhlalari.radim.presentation.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.uhlalari.radim.domain.model.Category
 import com.uhlalari.radim.domain.model.PlayerState
 import com.uhlalari.radim.domain.model.Playlist
+import com.uhlalari.radim.domain.repository.CategoryRepository
 import com.uhlalari.radim.domain.repository.FavoritesRepository
 import com.uhlalari.radim.domain.repository.PlayerController
 import com.uhlalari.radim.domain.repository.PlaylistRepository
@@ -25,18 +27,22 @@ sealed interface PlayerAction {
     data object ToggleFavorite : PlayerAction
     data class AddToPlaylist(val playlistId: Long) : PlayerAction
     data class AddToNewPlaylist(val name: String) : PlayerAction
+    /** Põe ou tira a música atual da categoria. */
+    data class ToggleCategory(val categoryId: Long) : PlayerAction
 }
 
 /** Extras da tela cheia que vêm do que é da pessoa, não do player. */
 data class NowPlayingExtras(
     val isFavorite: Boolean = false,
     val playlists: List<Playlist> = emptyList(),
+    val categories: List<Category> = emptyList(),
 )
 
 class PlayerViewModel(
     private val player: PlayerController,
     private val favorites: FavoritesRepository,
     private val playlists: PlaylistRepository,
+    private val categories: CategoryRepository,
 ) : ViewModel() {
     val state: StateFlow<PlayerState> = player.state
 
@@ -44,10 +50,12 @@ class PlayerViewModel(
         player.state,
         favorites.observeFavoriteIds(),
         playlists.observePlaylists(),
-    ) { playerState, favoriteIds, allPlaylists ->
+        categories.observeCategories(),
+    ) { playerState, favoriteIds, allPlaylists, allCategories ->
         NowPlayingExtras(
             isFavorite = playerState.current?.id in favoriteIds,
             playlists = allPlaylists,
+            categories = allCategories,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NowPlayingExtras())
 
@@ -76,6 +84,12 @@ class PlayerViewModel(
             is PlayerAction.AddToNewPlaylist -> trackId?.let {
                 val name = action.name.trim()
                 if (name.isNotEmpty()) viewModelScope.launch { playlists.addTrack(playlists.create(name), it) }
+            }
+            is PlayerAction.ToggleCategory -> trackId?.let {
+                val inside = extras.value.categories.firstOrNull { c -> c.id == action.categoryId }?.trackIds?.contains(it) == true
+                viewModelScope.launch {
+                    if (inside) categories.removeTrack(action.categoryId, it) else categories.addTrack(action.categoryId, it)
+                }
             }
         }
     }

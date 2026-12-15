@@ -1,6 +1,5 @@
 package com.uhlalari.radim.feature.categories
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -56,15 +55,23 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.uhlalari.radim.designsystem.component.AlbumArt
+import com.uhlalari.radim.designsystem.component.artSeed
 import com.uhlalari.radim.designsystem.component.CategoryIcon
 import com.uhlalari.radim.designsystem.component.CategorySuggestions
 import com.uhlalari.radim.designsystem.component.GlassSurface
 import com.uhlalari.radim.designsystem.component.TrackRow
+import com.uhlalari.radim.designsystem.theme.LocalReducedMotion
 import com.uhlalari.radim.domain.model.Track
 import com.uhlalari.radim.feature.library.LibraryAccessCard
 import com.uhlalari.radim.presentation.categories.CategoriesAction
@@ -79,16 +86,12 @@ fun CategoriesScreen(
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
     onAction: (CategoriesAction) -> Unit,
+    onOpenCategory: (Long) -> Unit,
     contentPadding: PaddingValues,
 ) {
-    state.openCategory?.let { category ->
-        BackHandler { onAction(CategoriesAction.Close) }
-        CategoryDetail(category, state, onAction, contentPadding)
-        return
-    }
-
     var creating by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
+    val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
 
     // Arrastar e soltar: posição do dedo (na tela) e onde cada bolha de categoria está.
@@ -108,7 +111,7 @@ fun CategoriesScreen(
         if (target != null) {
             onAction(CategoriesAction.AddTracks(target, listOf(track.id)))
             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            scope.launch {
+            if (!reducedMotion) scope.launch {
                 val bounce = bounces.getOrPut(target) { Animatable(1f) }
                 bounce.snapTo(1.25f)
                 bounce.animateTo(1f)
@@ -126,8 +129,11 @@ fun CategoriesScreen(
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 4.dp),
                 )
                 Text(
-                    if (state.categories.isEmpty()) "Crie categorias e separe suas músicas do jeito que quiser."
-                    else "Segure uma música e arraste até uma categoria.",
+                    if (state.categories.isEmpty()) {
+                        "Categorias são etiquetas: separe por estilo ou momento, e uma música pode estar em várias."
+                    } else {
+                        "Segure uma música e arraste até uma categoria."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp),
@@ -146,7 +152,7 @@ fun CategoriesScreen(
                             highlighted = hovered == category.id,
                             dragActive = dragging != null,
                             extraScale = bounce,
-                            onClick = { onAction(CategoriesAction.Open(category.id)) },
+                            onClick = { onOpenCategory(category.id) },
                             modifier = Modifier.onGloballyPositioned { targets[category.id] = it.boundsInRoot() },
                         )
                     }
@@ -189,6 +195,8 @@ fun CategoriesScreen(
                 items(state.allTracks, key = Track::id) { track ->
                     DraggableTrackRow(
                         track = track,
+                        categories = state.categories,
+                        onAddTo = { categoryId -> onAction(CategoriesAction.AddTracks(categoryId, listOf(track.id))) },
                         isCurrent = track.id == state.nowPlayingId,
                         isBeingDragged = dragging?.id == track.id,
                         onClick = { onAction(CategoriesAction.PlayFrom(state.allTracks, track)) },
@@ -216,7 +224,7 @@ fun CategoriesScreen(
                     .widthIn(max = 240.dp),
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 40.dp, shape = CircleShape)
+                    AlbumArt(seed = track.artSeed, artworkUrl = track.artworkUrl, size = 40.dp, shape = CircleShape)
                     Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -256,11 +264,11 @@ private fun CategoryBubble(
     Column(
         modifier
             .widthIn(max = 88.dp)
-            .clickable(interactionSource = null, indication = null, onClick = onClick),
+            .clickable(interactionSource = null, indication = null, onClick = onClick, onClickLabel = "Abrir categoria")
+            .semantics(mergeDescendants = true) { role = Role.Button },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
-            onClick = onClick,
             shape = CircleShape,
             color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
             border = BorderStroke(
@@ -289,9 +297,13 @@ private fun CategoryBubble(
 
 @Composable
 private fun NewCategoryBubble(onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Button },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Surface(
-            onClick = onClick,
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.25f),
             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
@@ -301,13 +313,16 @@ private fun NewCategoryBubble(onClick: () -> Unit) {
                 Icon(Icons.Rounded.Add, contentDescription = "Nova categoria", tint = MaterialTheme.colorScheme.primary)
             }
         }
-        Text("Nova", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        // O ícone já diz "Nova categoria"; o texto curto é só visual.
+        Text("Nova", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { })
     }
 }
 
 @Composable
 private fun DraggableTrackRow(
     track: Track,
+    categories: List<CategoryUi>,
+    onAddTo: (Long) -> Unit,
     isCurrent: Boolean,
     isBeingDragged: Boolean,
     onClick: () -> Unit,
@@ -339,7 +354,23 @@ private fun DraggableTrackRow(
             .scale(if (isBeingDragged) 0.97f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TrackRow(track = track, isCurrent = isCurrent, onClick = onClick, modifier = Modifier.weight(1f))
+        TrackRow(
+            track = track,
+            isCurrent = isCurrent,
+            onClick = onClick,
+            // Arrastar não funciona com leitor de tela: as mesmas ações ficam no menu de ações do TalkBack,
+            // no mesmo elemento que recebe o foco (a música).
+            modifier = Modifier
+                .weight(1f)
+                .semantics {
+                    customActions = categories.map { category ->
+                        CustomAccessibilityAction("Adicionar a ${category.name}") {
+                            onAddTo(category.id)
+                            true
+                        }
+                    }
+                },
+        )
         Icon(
             Icons.Rounded.DragIndicator,
             contentDescription = null,

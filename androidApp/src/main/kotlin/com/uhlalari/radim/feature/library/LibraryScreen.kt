@@ -1,6 +1,5 @@
 package com.uhlalari.radim.feature.library
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,23 +18,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +51,7 @@ fun LibraryScreen(
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
     onAction: (LibraryAction) -> Unit,
+    onOpenPlaylist: (Long) -> Unit,
     contentPadding: PaddingValues,
 ) {
     if (!hasPermission || (!state.isLoading && state.tracks.isEmpty())) {
@@ -75,12 +67,6 @@ fun LibraryScreen(
                 if (!hasPermission) LibraryAccessCard(onRequestPermission) else EmptyLibraryCard()
             }
         }
-        return
-    }
-
-    state.openPlaylist?.let { playlist ->
-        BackHandler { onAction(LibraryAction.ClosePlaylist) }
-        PlaylistDetail(playlist, state.nowPlayingId, onAction, contentPadding)
         return
     }
 
@@ -118,6 +104,14 @@ fun LibraryScreen(
             }
             LibrarySection.PLAYLISTS -> {
                 item {
+                    Text(
+                        "Playlists guardam uma sequência, na ordem que você montar. Para separar por estilo, use Categorias.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
+                    )
+                }
+                item {
                     FilledTonalButton(
                         onClick = { creating = true },
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -130,14 +124,14 @@ fun LibraryScreen(
                     item {
                         StatusCard(
                             title = "Sem playlists por enquanto",
-                            message = "Crie uma aqui ou adicione a música que está tocando pela tela Tocando agora.",
+                            message = "Crie uma aqui ou use o botão Adicionar a… na tela Tocando agora.",
                             icon = Icons.AutoMirrored.Rounded.QueueMusic,
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
                     }
                 }
                 items(state.playlists, key = PlaylistUi::id) { playlist ->
-                    PlaylistRow(playlist, onClick = { onAction(LibraryAction.OpenPlaylist(playlist.id)) })
+                    PlaylistRow(playlist, onClick = { onOpenPlaylist(playlist.id) })
                 }
             }
         }
@@ -214,95 +208,5 @@ private fun PlaylistRow(playlist: PlaylistUi, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@Composable
-private fun PlaylistDetail(
-    playlist: PlaylistUi,
-    nowPlayingId: String?,
-    onAction: (LibraryAction) -> Unit,
-    contentPadding: PaddingValues,
-) {
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
-        item {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onAction(LibraryAction.ClosePlaylist) }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Voltar")
-                }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { confirmDelete = true }) {
-                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Apagar playlist")
-                }
-            }
-        }
-        item {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                AlbumArt(
-                    seed = playlist.name,
-                    artworkUrl = playlist.tracks.firstOrNull()?.artworkUrl,
-                    size = 180.dp,
-                    shape = MaterialTheme.shapes.extraLarge,
-                )
-                Text(playlist.name, style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    if (playlist.tracks.size == 1) "1 música" else "${playlist.tracks.size} músicas",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Button(
-                    onClick = { playlist.tracks.firstOrNull()?.let { onAction(LibraryAction.PlayFrom(playlist.tracks, it)) } },
-                    enabled = playlist.tracks.isNotEmpty(),
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Text("Tocar", modifier = Modifier.padding(start = 8.dp))
-                }
-            }
-        }
-        if (playlist.tracks.isEmpty()) {
-            item {
-                Text(
-                    "Playlist vazia. Adicione músicas pela tela Tocando agora.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
-                )
-            }
-        }
-        items(playlist.tracks, key = Track::id) { track ->
-            Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TrackRow(
-                    track = track,
-                    isCurrent = track.id == nowPlayingId,
-                    onClick = { onAction(LibraryAction.PlayFrom(playlist.tracks, track)) },
-                    modifier = Modifier.weight(1f).padding(top = 4.dp),
-                )
-                IconButton(onClick = { onAction(LibraryAction.RemoveFromPlaylist(playlist.id, track.id)) }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Tirar da playlist")
-                }
-            }
-        }
-    }
-
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Apagar \"${playlist.name}\"?") },
-            text = { Text("As músicas continuam no aparelho; só a playlist some.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onAction(LibraryAction.DeletePlaylist(playlist.id))
-                }) { Text("Apagar") }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
-        )
     }
 }

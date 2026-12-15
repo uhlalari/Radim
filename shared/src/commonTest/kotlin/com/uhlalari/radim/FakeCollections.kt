@@ -1,6 +1,8 @@
 package com.uhlalari.radim
 
+import com.uhlalari.radim.domain.model.Category
 import com.uhlalari.radim.domain.model.Playlist
+import com.uhlalari.radim.domain.repository.CategoryRepository
 import com.uhlalari.radim.domain.repository.FavoritesRepository
 import com.uhlalari.radim.domain.repository.HistoryRepository
 import com.uhlalari.radim.domain.repository.PlaylistRepository
@@ -26,11 +28,19 @@ class FakePlaylists : PlaylistRepository {
         return id
     }
     override suspend fun rename(playlistId: Long, name: String) = update(playlistId) { it.copy(name = name) }
-    override suspend fun delete(playlistId: Long) { playlists.value = playlists.value.filterNot { it.id == playlistId } }
-    override suspend fun addTrack(playlistId: Long, trackId: String) =
-        update(playlistId) { if (trackId in it.trackIds) it else it.copy(trackIds = it.trackIds + trackId) }
-    override suspend fun removeTrack(playlistId: Long, trackId: String) =
+    override suspend fun delete(playlistId: Long): Playlist? {
+        val removed = playlists.value.firstOrNull { it.id == playlistId }
+        playlists.value = playlists.value.filterNot { it.id == playlistId }
+        return removed
+    }
+    override suspend fun restore(playlist: Playlist) { playlists.value = (playlists.value + playlist).sortedBy { it.id } }
+    override suspend fun addTrack(playlistId: Long, trackId: String, position: Int?) =
+        update(playlistId) { it.copy(trackIds = it.trackIds.insertAt(trackId, position)) }
+    override suspend fun removeTrack(playlistId: Long, trackId: String): Int? {
+        val position = playlists.value.firstOrNull { it.id == playlistId }?.trackIds?.indexOf(trackId)?.takeIf { it >= 0 }
         update(playlistId) { it.copy(trackIds = it.trackIds - trackId) }
+        return position
+    }
 
     private fun update(id: Long, change: (Playlist) -> Playlist) {
         playlists.value = playlists.value.map { if (it.id == id) change(it) else it }
@@ -46,24 +56,39 @@ class FakeHistory : HistoryRepository {
     }
 }
 
-class FakeCategories : com.uhlalari.radim.domain.repository.CategoryRepository {
-    val categories = MutableStateFlow<List<com.uhlalari.radim.domain.model.Category>>(emptyList())
+class FakeCategories : CategoryRepository {
+    val categories = MutableStateFlow<List<Category>>(emptyList())
     private var nextId = 1L
-    override fun observeCategories(): Flow<List<com.uhlalari.radim.domain.model.Category>> = categories
+    override fun observeCategories(): Flow<List<Category>> = categories
     override suspend fun create(name: String, icon: String): Long {
         val id = nextId++
-        categories.value = categories.value + com.uhlalari.radim.domain.model.Category(id, name, icon, emptyList())
+        categories.value = categories.value + Category(id, name, icon, emptyList())
         return id
     }
     override suspend fun update(categoryId: Long, name: String, icon: String) =
         change(categoryId) { it.copy(name = name, icon = icon) }
-    override suspend fun delete(categoryId: Long) { categories.value = categories.value.filterNot { it.id == categoryId } }
-    override suspend fun addTrack(categoryId: Long, trackId: String) =
-        change(categoryId) { if (trackId in it.trackIds) it else it.copy(trackIds = it.trackIds + trackId) }
-    override suspend fun removeTrack(categoryId: Long, trackId: String) =
+    override suspend fun delete(categoryId: Long): Category? {
+        val removed = categories.value.firstOrNull { it.id == categoryId }
+        categories.value = categories.value.filterNot { it.id == categoryId }
+        return removed
+    }
+    override suspend fun restore(category: Category) { categories.value = (categories.value + category).sortedBy { it.id } }
+    override suspend fun addTrack(categoryId: Long, trackId: String, position: Int?) =
+        change(categoryId) { it.copy(trackIds = it.trackIds.insertAt(trackId, position)) }
+    override suspend fun removeTrack(categoryId: Long, trackId: String): Int? {
+        val position = categories.value.firstOrNull { it.id == categoryId }?.trackIds?.indexOf(trackId)?.takeIf { it >= 0 }
         change(categoryId) { it.copy(trackIds = it.trackIds - trackId) }
+        return position
+    }
 
-    private fun change(id: Long, block: (com.uhlalari.radim.domain.model.Category) -> com.uhlalari.radim.domain.model.Category) {
+    private fun change(id: Long, block: (Category) -> Category) {
         categories.value = categories.value.map { if (it.id == id) block(it) else it }
     }
+}
+
+/** Como o banco: sem repetir e, com posição, volta ao mesmo lugar. */
+private fun List<String>.insertAt(trackId: String, position: Int?): List<String> = when {
+    trackId in this -> this
+    position == null -> this + trackId
+    else -> toMutableList().apply { add(position.coerceIn(0, size), trackId) }
 }

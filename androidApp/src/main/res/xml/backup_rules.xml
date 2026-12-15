@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup no Android 10 e 11: mesma regra do data_extraction_rules. -->
+<full-backup-content>
+    <include domain="database" path="radim.db" />
+    <include domain="database" path="radim.db-wal" />
+</full-backup-content>

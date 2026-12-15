@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -37,8 +39,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uhlalari.radim.designsystem.component.AlbumArt
+import com.uhlalari.radim.designsystem.component.artSeed
 import com.uhlalari.radim.designsystem.component.CategoryIcon
 import com.uhlalari.radim.designsystem.component.CategoryIconChoices
+import com.uhlalari.radim.designsystem.component.categoryIconLabel
 import com.uhlalari.radim.domain.model.Track
 
 /** Criar ou editar categoria: nome + ícone. */
@@ -71,12 +75,13 @@ fun CategoryEditorDialog(
                     CategoryIconChoices.forEach { choice ->
                         val selected = choice == icon
                         Surface(
+                            selected = selected,
                             onClick = { icon = choice },
                             shape = CircleShape,
                             color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                         ) {
-                            CategoryIcon(choice, size = 30.dp, modifier = Modifier.padding(6.dp))
+                            CategoryIcon(choice, size = 30.dp, modifier = Modifier.padding(6.dp), contentDescription = categoryIconLabel(choice))
                         }
                     }
                 }
@@ -114,12 +119,18 @@ fun AddSongsSheet(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        // A linha inteira marca e desmarca, não só o quadradinho.
+                        .toggleable(
+                            value = checked,
+                            role = Role.Checkbox,
+                            onValueChange = { if (it) selected += track.id else selected -= track.id },
+                        )
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Checkbox(checked = checked, onCheckedChange = { if (it) selected += track.id else selected -= track.id })
-                    AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 44.dp)
+                    Checkbox(checked = checked, onCheckedChange = null)
+                    AlbumArt(seed = track.artSeed, artworkUrl = track.artworkUrl, size = 44.dp)
                     Column(Modifier.weight(1f)) {
                         Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(

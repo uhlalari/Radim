@@ -16,6 +16,13 @@ kotlin {
         minSdk = libs.versions.minSdk.get().toInt()
 
         withHostTest {}
+        // Testes que precisam de um Android de verdade (banco SQLite e migração): rodam no emulador ou celular.
+        withDeviceTest {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+        // Com recursos Android ligados, o plugin do Room coloca os esquemas (schemas/) nos assets
+        // do teste no aparelho, que é de onde o teste de migração lê.
+        androidResources { enable = true }
     }
 
     // iOS fica preparado para o futuro: basta descomentar quando chegar a hora.
@@ -37,6 +44,12 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
+            implementation(libs.room.testing)
+            implementation(libs.androidx.test.runner)
         }
     }
 }

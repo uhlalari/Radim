@@ -27,7 +27,7 @@ interface PlaylistDao {
         """
         SELECT p.id AS id, p.name AS name, t.trackId AS trackId
         FROM playlists p LEFT JOIN playlist_tracks t ON t.playlistId = p.id
-        ORDER BY p.createdAtEpochMs DESC, t.position ASC
+        ORDER BY p.id DESC, t.position ASC
         """,
     )
     fun observeRows(): Flow<List<PlaylistRow>>
@@ -54,6 +54,33 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrack(playlistId: Long, trackId: String)
+
+    @Query("SELECT * FROM playlists WHERE id = :playlistId")
+    suspend fun get(playlistId: Long): PlaylistEntity?
+
+    @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
+    suspend fun trackIds(playlistId: Long): List<String>
+
+    @Query("SELECT position FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
+    suspend fun position(playlistId: Long, trackId: String): Int?
+
+    @Transaction
+    suspend fun takeTrack(playlistId: Long, trackId: String): Int? =
+        position(playlistId, trackId).also { removeTrack(playlistId, trackId) }
+
+    @Transaction
+    suspend fun snapshotAndDelete(playlistId: Long): Pair<PlaylistEntity, List<String>>? {
+        val entity = get(playlistId) ?: return null
+        val tracks = trackIds(playlistId)
+        delete(playlistId)
+        return entity to tracks
+    }
+
+    @Transaction
+    suspend fun restore(playlist: PlaylistEntity, trackIds: List<String>) {
+        insert(playlist)
+        trackIds.forEachIndexed { index, trackId -> insertTrack(PlaylistTrackEntity(playlist.id, trackId, index)) }
+    }
 }
 
 @Dao
@@ -70,6 +97,24 @@ interface HistoryDao {
 
     @Insert
     suspend fun insert(event: PlayEventEntity)
+
+    @Query(
+        """
+        DELETE FROM play_history
+        WHERE playedAtEpochMs < :olderThanEpochMs
+           OR id NOT IN (SELECT id FROM play_history ORDER BY playedAtEpochMs DESC, id DESC LIMIT :keep)
+        """,
+    )
+    suspend fun prune(olderThanEpochMs: Long, keep: Int)
+
+    @Query("SELECT COUNT(*) FROM play_history")
+    suspend fun count(): Int
+
+    @Transaction
+    suspend fun insertAndPrune(event: PlayEventEntity, olderThanEpochMs: Long, keep: Int) {
+        insert(event)
+        prune(olderThanEpochMs, keep)
+    }
 }
 
 data class CategoryRow(val id: Long, val name: String, val icon: String, val trackId: String?)
@@ -80,7 +125,7 @@ interface CategoryDao {
         """
         SELECT c.id AS id, c.name AS name, c.icon AS icon, t.trackId AS trackId
         FROM categories c LEFT JOIN category_tracks t ON t.categoryId = c.id
-        ORDER BY c.createdAtEpochMs ASC, t.position ASC
+        ORDER BY c.id ASC, t.position ASC
         """,
     )
     fun observeRows(): Flow<List<CategoryRow>>
@@ -107,4 +152,31 @@ interface CategoryDao {
 
     @Query("DELETE FROM category_tracks WHERE categoryId = :categoryId AND trackId = :trackId")
     suspend fun removeTrack(categoryId: Long, trackId: String)
+
+    @Query("SELECT * FROM categories WHERE id = :categoryId")
+    suspend fun get(categoryId: Long): CategoryEntity?
+
+    @Query("SELECT trackId FROM category_tracks WHERE categoryId = :categoryId ORDER BY position ASC")
+    suspend fun trackIds(categoryId: Long): List<String>
+
+    @Query("SELECT position FROM category_tracks WHERE categoryId = :categoryId AND trackId = :trackId")
+    suspend fun position(categoryId: Long, trackId: String): Int?
+
+    @Transaction
+    suspend fun takeTrack(categoryId: Long, trackId: String): Int? =
+        position(categoryId, trackId).also { removeTrack(categoryId, trackId) }
+
+    @Transaction
+    suspend fun snapshotAndDelete(categoryId: Long): Pair<CategoryEntity, List<String>>? {
+        val entity = get(categoryId) ?: return null
+        val tracks = trackIds(categoryId)
+        delete(categoryId)
+        return entity to tracks
+    }
+
+    @Transaction
+    suspend fun restore(category: CategoryEntity, trackIds: List<String>) {
+        insert(category)
+        trackIds.forEachIndexed { index, trackId -> insertTrack(CategoryTrackEntity(category.id, trackId, index)) }
+    }
 }

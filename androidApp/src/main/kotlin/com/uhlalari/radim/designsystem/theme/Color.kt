@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.Color
 // Paleta Radim: rosa, lilás e pêssego, com neutros quentes.
 object RadimPalette {
     val Rose = Color(0xFFE0478F)
+    /** Rosa mais fechado para texto e botões no modo claro: contraste mínimo de 4,5:1 até sobre o Blush. */
+    val RoseInk = Color(0xFFB0266C)
     val RoseDeep = Color(0xFF7A2E5C)
     val Blush = Color(0xFFFFD6E7)
     val Lilac = Color(0xFF8E6FD1)
@@ -19,7 +21,7 @@ object RadimPalette {
 }
 
 internal val RadimLightColors = lightColorScheme(
-    primary = RadimPalette.Rose,
+    primary = RadimPalette.RoseInk,
     onPrimary = Color.White,
     primaryContainer = RadimPalette.Blush,
     onPrimaryContainer = RadimPalette.RoseDeep,

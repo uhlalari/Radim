@@ -39,7 +39,7 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        AlbumArt(seed = track.album ?: track.title, artworkUrl = track.artworkUrl, size = 52.dp)
+        AlbumArt(seed = track.artSeed, artworkUrl = track.artworkUrl, size = 52.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 text = track.title,

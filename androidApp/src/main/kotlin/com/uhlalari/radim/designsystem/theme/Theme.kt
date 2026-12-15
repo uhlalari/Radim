@@ -28,14 +28,20 @@ fun RadimTheme(
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) RadimDarkColors else RadimLightColors
+    val reducedMotion = rememberReducedMotion()
     MaterialExpressiveTheme(
         colorScheme = colors,
         typography = RadimTypography,
         shapes = RadimShapes,
-        motionScheme = MotionScheme.expressive(),
+        // Com "remover animações" ligado, nada de molas que passam do ponto.
+        motionScheme = if (reducedMotion) MotionScheme.standard() else MotionScheme.expressive(),
     ) {
         // As telas desenham direto sobre o fundo (sem Surface), então a cor padrão do texto
         // precisa vir do tema; sem isso ela fica preta e some no modo escuro.
-        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides colors.onBackground,
+            LocalReducedMotion provides reducedMotion,
+            content = content,
+        )
     }
 }
